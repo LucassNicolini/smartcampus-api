@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { prisma } from '../../lib/prisma.js'
+import { dashboardOverviewSchema } from '../../schemas/entities.js'
+import { tenantErrors } from '../../schemas/responses.js'
 import { serializeActivity } from '../activities/activities.service.js'
 
 const overviewQuerySchema = z.object({
@@ -20,9 +22,16 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['dashboard'],
-        summary: 'Consolidated indicators of the current university',
+        operationId: 'getDashboardOverview',
+        summary: 'Indicadores consolidados da universidade',
+        description:
+          'Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e registros; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de registros do período; as 5 atividades mais recentes e os 10 últimos registros recebidos. O parâmetro days aceita de 7 a 365 dias.',
         querystring: overviewQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: dashboardOverviewSchema,
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {

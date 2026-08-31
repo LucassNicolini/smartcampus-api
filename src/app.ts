@@ -6,11 +6,14 @@ import fastifySwaggerUi from '@fastify/swagger-ui'
 import fastifyWebsocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance } from 'fastify'
 import {
+  createJsonSchemaTransformObject,
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod'
+import { swaggerOptions, swaggerUiOptions } from './docs/openapi.js'
+import { componentSchemas } from './docs/schemas.js'
 import { corsOrigins, env } from './env.js'
 import { authPlugin } from './plugins/auth.js'
 import { errorHandler } from './plugins/error-handler.js'
@@ -67,24 +70,12 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(fastifyWebsocket, { options: { maxPayload: 1024 * 64 } })
 
   await app.register(fastifySwagger, {
-    openapi: {
-      info: {
-        title: 'Smart Campus API',
-        description: 'Multi-tenant API for sustainability projects and actions on campus',
-        version: '0.1.0',
-      },
-      servers: [{ url: `http://localhost:${env.PORT}` }],
-      components: {
-        securitySchemes: {
-          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-          ingestKey: { type: 'apiKey', name: 'x-api-key', in: 'header' },
-        },
-      },
-    },
+    ...swaggerOptions,
     transform: jsonSchemaTransform,
+    transformObject: createJsonSchemaTransformObject({ schemas: componentSchemas }),
   })
 
-  await app.register(fastifySwaggerUi, { routePrefix: '/docs' })
+  await app.register(fastifySwaggerUi, swaggerUiOptions)
 
   await app.register(websocketRoutes)
   await app.register(registerRoutes, { prefix: '/api/v1' })

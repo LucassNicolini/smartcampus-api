@@ -1,5 +1,8 @@
 import type { FastifyInstance } from 'fastify'
+import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { prisma } from './lib/prisma.js'
+import { healthResponseSchema } from './schemas/entities.js'
+import { errorResponses } from './schemas/responses.js'
 import { activitiesRoutes } from './modules/activities/activities.routes.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { categoriesRoutes } from './modules/categories/categories.routes.js'
@@ -14,16 +17,35 @@ import { usersRoutes } from './modules/users/users.routes.js'
 import { connectionCount } from './ws/hub.js'
 
 export async function registerRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/health', { config: { rateLimit: false }, schema: { tags: ['health'] } }, async () => {
-    await prisma.$queryRaw`SELECT 1`
+  const typed = app.withTypeProvider<ZodTypeProvider>()
 
-    return {
-      status: 'ok',
-      uptime: process.uptime(),
-      realtimeConnections: connectionCount(),
-      at: new Date().toISOString(),
-    }
-  })
+  typed.get(
+    '/health',
+    {
+      config: { rateLimit: false },
+      schema: {
+        tags: ['health'],
+        operationId: 'getHealth',
+        summary: 'Verifica a API e a conexão com o banco',
+        description:
+          'Executa uma consulta simples no banco e devolve o tempo de vida do processo e a quantidade de conexões WebSocket ativas. Rota livre de rate limit, indicada para health check de infraestrutura.',
+        response: {
+          200: healthResponseSchema,
+          ...errorResponses(500),
+        },
+      },
+    },
+    async () => {
+      await prisma.$queryRaw`SELECT 1`
+
+      return {
+        status: 'ok' as const,
+        uptime: process.uptime(),
+        realtimeConnections: connectionCount(),
+        at: new Date().toISOString(),
+      }
+    },
+  )
 
   await app.register(authRoutes, { prefix: '/auth' })
   await app.register(publicRoutes, { prefix: '/public' })

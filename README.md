@@ -14,7 +14,7 @@ Cada universidade é um tenant isolado: todo dado consultado ou gravado é filtr
 | Autenticação   | JWT (`@fastify/jwt`) + hash bcrypt                            |
 | Tempo real     | `@fastify/websocket` com canais por universidade e atividade  |
 | Rate limit     | `@fastify/rate-limit` global + limites específicos por rota   |
-| Documentação   | OpenAPI em `/docs`                                            |
+| Documentação   | OpenAPI 3.1 (@fastify/swagger) em `/docs`, gerada dos schemas Zod |
 | Armazenamento  | Cloudflare R2 via URLs pré-assinadas (S3 API)                 |
 
 ## Como rodar
@@ -44,6 +44,55 @@ A API sobe em `http://localhost:3333`, a documentação em `http://localhost:333
 | `npm run prisma:migrate` | Cria/aplica migrations em desenvolvimento    |
 | `npm run db:seed`      | Popula ODS, universidades e dados de exemplo  |
 | `npm run db:reset`     | Recria o banco e roda o seed                  |
+| `npm run docs:export`  | Gera o `openapi.json` a partir das rotas      |
+
+## Documentação (OpenAPI)
+
+A documentação é gerada pelo **@fastify/swagger** direto dos schemas Zod das rotas: o que está na
+documentação é exatamente o que a API valida e serializa, sem arquivo paralelo para manter.
+
+| Endereço                             | Conteúdo                                  |
+| ------------------------------------ | ----------------------------------------- |
+| `http://localhost:3333/docs`         | Swagger UI                                |
+| `http://localhost:3333/docs/json`    | Especificação OpenAPI 3.1 em JSON         |
+| `http://localhost:3333/docs/yaml`    | Especificação OpenAPI 3.1 em YAML         |
+| `openapi.json`                       | Cópia versionada, gerada por `npm run docs:export` |
+
+Todas as 62 operações (42 caminhos) trazem `operationId`, resumo, descrição, schema de cada
+parâmetro, do corpo e de **cada resposta**, incluindo os erros possíveis (401, 403, 404, 409, 413,
+422, 429, 503). A página inicial do Swagger UI explica autenticação, isolamento entre
+universidades, perfis de acesso, rate limit, WebSocket e o formato dos erros.
+
+### Testar pelo Swagger UI
+
+1. Abra `POST /api/v1/auth/login` e envie um dos usuários do seed.
+2. Copie o `token` da resposta.
+3. Clique em **Authorize**, cole o token e confirme (a autorização fica salva entre recarregamentos).
+4. As rotas protegidas passam a responder normalmente; as rotas públicas funcionam sem token.
+
+Para a ingestão IoT, use o campo `ingestKey` do **Authorize** com o token devolvido por
+`POST /api/v1/ingest-tokens` — ele vai no header `x-api-key`, não no `Authorization`.
+
+### Organização
+
+Os endpoints são agrupados por tag, cada uma com descrição própria: `health`, `auth`,
+`universities`, `users`, `categories`, `metrics`, `activities`, `records`, `ingest`, `dashboard`,
+`uploads`, `ingest-tokens` e `public`.
+
+Os schemas ficam em `src/schemas/entities.ts` (entidades devolvidas pela API),
+`src/schemas/responses.ts` (envelopes de lista, paginação e erros) e `src/docs/openapi.ts`
+(informações gerais, tags e configuração do Swagger UI).
+
+### Geração de clientes
+
+Com o `openapi.json` é possível gerar um cliente tipado, por exemplo:
+
+```bash
+npx openapi-typescript openapi.json -o ../smartcampus-web/lib/api-types.ts
+```
+
+O `GET /activities/{id}/records/export` é a única rota que não devolve JSON: a resposta é
+`text/csv`, conforme descrito na própria documentação.
 
 ## Modelo de dados
 

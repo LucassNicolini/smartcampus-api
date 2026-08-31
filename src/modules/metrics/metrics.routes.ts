@@ -5,6 +5,19 @@ import { NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug, slugify } from '../../lib/slug.js'
 import { hexColorSchema, idParamsSchema } from '../../schemas/common.js'
+import {
+  activityMetricSchema,
+  activityMetricWithCountSchema,
+  metricTemplateSchema,
+  metricTemplateWithCountSchema,
+} from '../../schemas/entities.js'
+import {
+  collection,
+  errorResponses,
+  noContentSchema,
+  tenantErrors,
+  tenantResourceErrors,
+} from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 import {
   activityMetricInputSchema,
@@ -40,9 +53,16 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['metrics'],
-        summary: 'List the measurement types configured for the university',
+        operationId: 'listMetricTemplates',
+        summary: 'Lista o catálogo de tipos de medição da universidade',
+        description:
+          'O catálogo é criado com 12 tipos padrão (chuva, consumo e geração de energia, vento, temperatura, umidade, água, resíduos, lixo eletrônico, CO2 evitado, participantes e mudas plantadas) quando a universidade é cadastrada, e pode ser estendido livremente. O campo _count.metrics mostra em quantas atividades o tipo já é usado.',
         querystring: z.object({ search: z.string().max(120).optional() }),
         security: [{ bearerAuth: [] }],
+        response: {
+          200: collection(metricTemplateWithCountSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -69,9 +89,16 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['metrics'],
-        summary: 'Create a measurement type for the university',
+        operationId: 'createMetricTemplate',
+        summary: 'Cria um tipo de medição no catálogo',
+        description:
+          'O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN ou EDITOR.',
         body: templateBodySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: metricTemplateSchema,
+          ...errorResponses(401, 403, 409, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -98,8 +125,17 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['metrics'],
-        summary: 'Recreate the default measurement types for the university',
+        operationId: 'restoreDefaultMetricTemplates',
+        summary: 'Recria os tipos de medição padrão',
+        description:
+          'Insere novamente os 12 tipos padrão que estiverem faltando, sem duplicar nem sobrescrever os já existentes. Devolve quantos foram criados. Requer UNIVERSITY_ADMIN.',
         security: [{ bearerAuth: [] }],
+        response: {
+          200: z
+            .object({ created: z.number().int().describe('Tipos de medição criados agora') })
+            .describe('Resultado da restauração'),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -120,10 +156,17 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['metrics'],
-        summary: 'Update a measurement type',
+        operationId: 'updateMetricTemplate',
+        summary: 'Atualiza um tipo de medição do catálogo',
+        description:
+          'Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: templateBodySchema.partial(),
         security: [{ bearerAuth: [] }],
+        response: {
+          200: metricTemplateSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -146,9 +189,16 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['metrics'],
-        summary: 'Delete a measurement type',
+        operationId: 'deleteMetricTemplate',
+        summary: 'Remove um tipo de medição do catálogo',
+        description:
+          'As medições das atividades que usavam o tipo continuam funcionando, apenas ficam sem a referência ao catálogo. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -163,7 +213,7 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
 
       await prisma.metricTemplate.delete({ where: { id: current.id } })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 
@@ -172,9 +222,16 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['metrics'],
-        summary: 'List the measurement configuration of an activity',
+        operationId: 'listActivityMetrics',
+        summary: 'Lista as medições configuradas em uma atividade',
+        description:
+          'É a configuração que identifica cada valor recebido: a chave (key) informada pelo dispositivo, a unidade, o tipo do valor, a agregação e o gráfico. Sem medições a atividade não aceita registros.',
         params: activityParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: collection(activityMetricWithCountSchema),
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -203,10 +260,17 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['metrics'],
-        summary: 'Add a measurement type to an activity',
+        operationId: 'addActivityMetric',
+        summary: 'Adiciona uma medição a uma atividade',
+        description:
+          'Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: activityParamsSchema,
         body: activityMetricInputSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: activityMetricSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -258,10 +322,17 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['metrics'],
-        summary: 'Update the configuration of an activity measurement',
+        operationId: 'updateActivityMetric',
+        summary: 'Atualiza a configuração de uma medição da atividade',
+        description:
+          'Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: updateMetricSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityMetricSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -296,9 +367,16 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['metrics'],
-        summary: 'Remove a measurement from an activity',
+        operationId: 'deleteActivityMetric',
+        summary: 'Remove uma medição da atividade',
+        description:
+          'Apaga também todos os registros já recebidos nessa medição. Publica metric.deleted no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -320,7 +398,7 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: current.id },
       })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }

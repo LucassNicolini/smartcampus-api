@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { env } from '../../env.js'
 import { AppError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
+import { presignedUploadSchema, uploadConfigSchema } from '../../schemas/entities.js'
+import { authErrors, errorResponses, noContentSchema } from '../../schemas/responses.js'
 import {
   buildObjectKey,
   createPresignedUpload,
@@ -28,8 +30,15 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['uploads'],
-        summary: 'Check whether the object storage is configured',
+        operationId: 'getUploadConfig',
+        summary: 'Informa se o armazenamento de imagens está configurado',
+        description:
+          'Enquanto as variáveis R2_* não estiverem preenchidas no .env, enabled vem false e o front esconde os campos de upload, seguindo com URLs informadas manualmente.',
         security: [{ bearerAuth: [] }],
+        response: {
+          200: uploadConfigSchema,
+          ...authErrors,
+        },
       },
     },
     async () => ({
@@ -47,9 +56,21 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
       schema: {
         tags: ['uploads'],
-        summary: 'Create a presigned URL to upload a file to the R2 bucket',
+        operationId: 'createPresignedUpload',
+        summary: 'Gera uma URL pré-assinada para enviar uma imagem ao bucket R2',
+        description: `O arquivo vai direto do navegador para o bucket, sem passar pela API:
+
+1. Chame esta rota com o destino (\`university-map\`, \`university-logo\`, \`category-icon\` ou \`activity-cover\`), o nome do arquivo e o content-type.
+2. Envie o arquivo com \`PUT\` para a \`uploadUrl\` devolvida, usando o mesmo content-type.
+3. Salve a \`publicUrl\` no cadastro correspondente (por exemplo em PUT /universities/current/map).
+
+A chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN ou EDITOR.`,
         body: presignSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: presignedUploadSchema,
+          ...errorResponses(401, 403, 413, 422, 429, 503),
+        },
       },
     },
     async (request) => {
@@ -86,9 +107,18 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['uploads'],
-        summary: 'Delete an object from the bucket',
-        querystring: z.object({ key: z.string().min(1) }),
+        operationId: 'deleteUpload',
+        summary: 'Remove um objeto do bucket',
+        description:
+          'A chave precisa conter o slug da universidade da sessão, o que impede apagar arquivos de outra instituição. Requer UNIVERSITY_ADMIN.',
+        querystring: z.object({
+          key: z.string().min(1).describe('Chave do objeto devolvida no upload pré-assinado'),
+        }),
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 422, 429, 503),
+        },
       },
     },
     async (request, reply) => {
@@ -113,7 +143,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
 
       await deleteObject(request.query.key)
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }

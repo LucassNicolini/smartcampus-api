@@ -5,6 +5,18 @@ import { z } from 'zod'
 import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildMeta, idParamsSchema, paginationSchema, skipTake } from '../../schemas/common.js'
+import {
+  activityRecordCreatedSchema,
+  activityRecordListItemSchema,
+  activityRecordSchema,
+} from '../../schemas/entities.js'
+import {
+  collection,
+  errorResponses,
+  noContentSchema,
+  paginated,
+  tenantErrors,
+} from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 import { createActivityRecords, findActivityForScope } from './records.service.js'
 
@@ -61,9 +73,16 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['records'],
-        summary: 'List activity records of the current university',
+        operationId: 'listRecords',
+        summary: 'Lista os registros das atividades da universidade',
+        description:
+          'Filtra por atividade (id ou slug), medição, período (from e to) e origem (MANUAL, DEVICE ou IMPORT). A ordenação padrão é do mais recente para o mais antigo.',
         querystring: listRecordsQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: paginated(activityRecordListItemSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -110,9 +129,16 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 600, timeWindow: '1 minute' } },
       schema: {
         tags: ['records'],
-        summary: 'Create one or many records for an activity',
+        operationId: 'createRecords',
+        summary: 'Cria um registro ou um lote de registros',
+        description:
+          'Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN ou EDITOR.',
         body: createRecordSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: collection(activityRecordCreatedSchema),
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -165,10 +191,17 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['records'],
-        summary: 'Update a record',
+        operationId: 'updateRecord',
+        summary: 'Atualiza um registro',
+        description:
+          'Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: updateRecordSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityRecordSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -214,9 +247,16 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['records'],
-        summary: 'Delete a record',
+        operationId: 'deleteRecord',
+        summary: 'Remove um registro',
+        description:
+          'Publica record.deleted no WebSocket para que os dashboards recalculem. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -238,7 +278,7 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: current.id, activityId: current.activityId },
       })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }
@@ -254,9 +294,37 @@ export async function ingestRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 1200, timeWindow: '1 minute' } },
       schema: {
         tags: ['ingest'],
-        summary: 'Send device measurements using an ingest token',
+        operationId: 'ingestRecords',
+        summary: 'Recebe medições de dispositivos IoT',
+        description: `Autenticada pelo header \`x-api-key\` com o token de ingestão (\`sc_<prefixo>_<segredo>\`), criado em POST /ingest-tokens. Não usa JWT.
+
+A universidade vem do próprio token, então o dispositivo só consegue gravar na instituição dele; tokens restritos a uma atividade só aceitam registros dela. Os registros entram com source DEVICE e publicam record.created no WebSocket.
+
+Exemplo de envio único:
+
+\`\`\`json
+{ "activitySlug": "captacao-de-chuva-bloco-a", "metricKey": "rainfall", "value": 12.4 }
+\`\`\`
+
+Exemplo de lote:
+
+\`\`\`json
+{
+  "activitySlug": "monitoramento-de-energia-do-campus",
+  "records": [
+    { "metricKey": "electricity-consumption", "value": 934.2 },
+    { "metricKey": "energy-generation", "value": 612.8, "recordedAt": "2026-08-28T13:00:00.000Z" }
+  ]
+}
+\`\`\``,
         body: createRecordSchema,
         security: [{ ingestKey: [] }],
+        response: {
+          201: z
+            .object({ created: z.number().int().describe('Registros gravados') })
+            .describe('Medições recebidas'),
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request, reply) => {

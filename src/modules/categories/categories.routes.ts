@@ -6,6 +6,14 @@ import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { hexColorSchema, idParamsSchema } from '../../schemas/common.js'
+import { categorySchema } from '../../schemas/entities.js'
+import {
+  collection,
+  errorResponses,
+  noContentSchema,
+  tenantErrors,
+  tenantResourceErrors,
+} from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 
 const createCategorySchema = z.object({
@@ -55,9 +63,16 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['categories'],
-        summary: 'List the default SDG categories plus the university custom ones',
+        operationId: 'listCategories',
+        summary: 'Lista os 17 ODS padrão e as categorias próprias da universidade',
+        description:
+          'Use scope=system para apenas os ODS, scope=custom para apenas as categorias da universidade e scope=all (padrão) para as duas listas. A ordenação já vem pronta para exibição: ODS primeiro, na ordem oficial, seguidos das categorias próprias.',
         querystring: listQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: collection(categorySchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -90,9 +105,16 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['categories'],
-        summary: 'Find a category available to the current university',
+        operationId: 'getCategory',
+        summary: 'Busca uma categoria disponível para a universidade atual',
+        description:
+          'Aceita tanto uma categoria própria da universidade quanto uma das 17 categorias padrão do sistema.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: categorySchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -118,9 +140,16 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['categories'],
-        summary: 'Create a custom category for the current university',
+        operationId: 'createCategory',
+        summary: 'Cria uma categoria própria da universidade',
+        description:
+          'A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         body: createCategorySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: categorySchema,
+          ...errorResponses(401, 403, 409, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -148,10 +177,17 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['categories'],
-        summary: 'Update a custom category of the current university',
+        operationId: 'updateCategory',
+        summary: 'Atualiza uma categoria própria da universidade',
+        description:
+          'As 17 categorias padrão dos ODS não podem ser alteradas: tentar editá-las devolve 403.',
         params: idParamsSchema,
         body: updateCategorySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: categorySchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -185,9 +221,16 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['categories'],
-        summary: 'Delete a custom category of the current university',
+        operationId: 'deleteCategory',
+        summary: 'Remove uma categoria própria da universidade',
+        description:
+          'As categorias padrão dos ODS não podem ser removidas. Ao apagar uma categoria própria, ela é desvinculada das atividades sem apagá-las. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -207,7 +250,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
 
       publish({ event: 'category.changed', universityId, payload: { id: current.id } })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }

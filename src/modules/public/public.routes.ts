@@ -5,6 +5,16 @@ import { z } from 'zod'
 import { NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { categoryReferenceFilter, csvListSchema } from '../../schemas/common.js'
+import {
+  activityDashboardSchema,
+  publicActivityDetailSchema,
+  publicActivityListItemSchema,
+  publicActivityRecordSchema,
+  publicCategorySchema,
+  publicUniversityListItemSchema,
+  publicUniversitySchema,
+} from '../../schemas/entities.js'
+import { collection, errorResponses } from '../../schemas/responses.js'
 import { buildActivityDashboard } from '../activities/activity-dashboard.js'
 import { dashboardQuerySchema } from '../activities/activities.schemas.js'
 import { serializeActivity } from '../activities/activities.service.js'
@@ -62,7 +72,17 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     '/universities',
     {
       config: { rateLimit: { max: 120, timeWindow: '1 minute' } },
-      schema: { tags: ['public'], summary: 'List active universities' },
+      schema: {
+        tags: ['public'],
+        operationId: 'listPublicUniversities',
+        summary: 'Lista as universidades ativas',
+        description:
+          'Rota aberta, sem autenticação. Use o slug devolvido aqui para montar as demais rotas públicas e o endereço do mapa público de cada instituição.',
+        response: {
+          200: collection(publicUniversityListItemSchema),
+          ...errorResponses(429),
+        },
+      },
     },
     async () => {
       const data = await prisma.university.findMany({
@@ -91,8 +111,15 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Public profile and campus map of a university',
+        operationId: 'getPublicUniversity',
+        summary: 'Perfil público e mapa do campus de uma universidade',
+        description:
+          'Devolve identidade visual e a imagem do mapa do campus com as dimensões originais, usadas para posicionar os pins. Universidades inativas devolvem 404.',
         params: universityParamsSchema,
+        response: {
+          200: publicUniversitySchema,
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => findUniversityBySlug(request.params.university),
@@ -104,8 +131,15 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Categories available for filtering the map of a university',
+        operationId: 'listPublicCategories',
+        summary: 'Categorias disponíveis para filtrar o mapa público',
+        description:
+          'Devolve os 17 ODS e as categorias próprias da universidade, cada uma com o total de atividades públicas dela. É a lista usada na barra de filtros do mapa: nenhuma selecionada mostra todas as atividades.',
         params: universityParamsSchema,
+        response: {
+          200: collection(publicCategorySchema),
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => {
@@ -150,9 +184,19 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Public activities of a university pinned on the campus map',
+        operationId: 'listPublicActivities',
+        summary: 'Atividades públicas de uma universidade para o mapa',
+        description:
+          'Devolve a universidade e as atividades públicas (isPublic = true e status diferente de DRAFT), com pin, categorias e medições. Filtra por texto e por categorias (ids ou slugs separados por vírgula). Só aparecem atividades da universidade informada na URL.',
         params: universityParamsSchema,
         querystring: mapQuerySchema,
+        response: {
+          200: z.object({
+            university: publicUniversitySchema,
+            data: z.array(publicActivityListItemSchema),
+          }),
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => {
@@ -220,8 +264,18 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Public detail of an activity',
+        operationId: 'getPublicActivity',
+        summary: 'Detalhe público de uma atividade',
+        description:
+          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsável (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
         params: activityParamsSchema,
+        response: {
+          200: z.object({
+            university: publicUniversitySchema,
+            activity: publicActivityDetailSchema,
+          }),
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => {
@@ -283,9 +337,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Public dashboard data of an activity',
+        operationId: 'getPublicActivityDashboard',
+        summary: 'Dados do dashboard público de uma atividade',
+        description:
+          'Mesma consolidação da rota autenticada, sem exigir login. Combine com o canal WebSocket `activity:<id>` (liberado para atividades públicas) para atualizar os gráficos em tempo real.',
         params: activityParamsSchema,
         querystring: dashboardQuerySchema,
+        response: {
+          200: activityDashboardSchema,
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => {
@@ -318,9 +379,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        summary: 'Latest public records of an activity',
+        operationId: 'listPublicActivityRecords',
+        summary: 'Últimos registros públicos de uma atividade',
+        description:
+          'Devolve os registros mais recentes, do mais novo para o mais antigo, com a medição correspondente. O limite padrão é 20 e o máximo 100.',
         params: activityParamsSchema,
         querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }),
+        response: {
+          200: collection(publicActivityRecordSchema),
+          ...errorResponses(404, 429),
+        },
       },
     },
     async (request) => {

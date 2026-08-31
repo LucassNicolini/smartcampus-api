@@ -12,6 +12,19 @@ import {
   skipTake,
   slugParamsSchema,
 } from '../../schemas/common.js'
+import {
+  activityDashboardSchema,
+  activityDetailSchema,
+  activityMapItemSchema,
+} from '../../schemas/entities.js'
+import {
+  collection,
+  errorResponses,
+  noContentSchema,
+  paginated,
+  tenantErrors,
+  tenantResourceErrors,
+} from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 import { buildActivityDashboard } from './activity-dashboard.js'
 import {
@@ -47,9 +60,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'List activities of the current university',
+        operationId: 'listActivities',
+        summary: 'Lista as atividades da universidade atual',
+        description:
+          'Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas.',
         querystring: listActivitiesQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: paginated(activityDetailSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -106,9 +126,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'Activities with campus coordinates for the map view',
+        operationId: 'listActivitiesOnMap',
+        summary: 'Atividades com pin no mapa do campus',
+        description:
+          'Devolve apenas as atividades que já têm coordenadas gravadas, em formato reduzido, pronto para desenhar os pins no mapa administrativo. As coordenadas mapX e mapY são percentuais da imagem do mapa.',
         querystring: listActivitiesQuerySchema.pick({ search: true, categories: true, kind: true }),
         security: [{ bearerAuth: [] }],
+        response: {
+          200: collection(activityMapItemSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -162,9 +189,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'Find an activity by slug inside the current university',
+        operationId: 'getActivityBySlug',
+        summary: 'Busca uma atividade pelo slug',
+        description:
+          'O slug é único dentro da universidade, o que permite URLs estáveis no front. Atividades de outra universidade devolvem 404.',
         params: slugParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityDetailSchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -186,9 +220,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'Find an activity by id inside the current university',
+        operationId: 'getActivity',
+        summary: 'Busca uma atividade pelo id',
+        description:
+          'Devolve a atividade com categorias, medições configuradas (e a contagem de registros de cada uma), responsável e dados da universidade.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityDetailSchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -210,10 +251,17 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'Aggregated dashboard data of an activity',
+        operationId: 'getActivityDashboard',
+        summary: 'Dados agregados de uma atividade para os gráficos',
+        description:
+          'Para cada medição devolve total, média, mínimo, máximo, último valor, quantidade de registros e a série temporal agrupada por hora, dia, semana ou mês. O campo highlight já traz o valor consolidado conforme a agregação configurada na medição, que é o número exibido nos cartões.',
         params: idParamsSchema,
         querystring: dashboardQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityDashboardSchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -241,9 +289,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['activities'],
-        summary: 'Create an activity (project or action)',
+        operationId: 'createActivity',
+        summary: 'Cria uma atividade (projeto ou ação)',
+        description:
+          'Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         body: createActivitySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: activityDetailSchema,
+          ...errorResponses(401, 403, 409, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -289,10 +344,17 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['activities'],
-        summary: 'Update an activity',
+        operationId: 'updateActivity',
+        summary: 'Atualiza uma atividade',
+        description:
+          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: updateActivitySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityDetailSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -343,10 +405,17 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['activities'],
-        summary: 'Pin the activity on the campus map',
+        operationId: 'setActivityLocation',
+        summary: 'Marca a atividade no mapa do campus',
+        description:
+          'Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: locationSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: activityDetailSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -382,9 +451,16 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['activities'],
-        summary: 'Delete an activity',
+        operationId: 'deleteActivity',
+        summary: 'Remove uma atividade',
+        description:
+          'Apaga em cascata as medições e todos os registros da atividade. Publica activity.deleted no WebSocket. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -406,7 +482,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: current.id },
       })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 
@@ -415,7 +491,10 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['activities'],
-        summary: 'Export the records of an activity as CSV',
+        operationId: 'exportActivityRecords',
+        summary: 'Exporta os registros de uma atividade em CSV',
+        description:
+          'Devolve `text/csv` (não JSON) com as colunas recorded_at, metric_key, metric_label, unit, numeric_value, text_value, bool_value, source e note, ordenadas por data. Use from e to para limitar o período.',
         params: idParamsSchema,
         querystring: z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }),
         security: [{ bearerAuth: [] }],

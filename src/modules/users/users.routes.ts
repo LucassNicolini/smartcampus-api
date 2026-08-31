@@ -7,6 +7,14 @@ import { hashPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { buildMeta, idParamsSchema, paginationSchema, skipTake } from '../../schemas/common.js'
+import { userSchema } from '../../schemas/entities.js'
+import {
+  errorResponses,
+  noContentSchema,
+  paginated,
+  tenantErrors,
+  tenantResourceErrors,
+} from '../../schemas/responses.js'
 
 const roleSchema = z.enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'EDITOR', 'VIEWER'])
 
@@ -60,9 +68,16 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['users'],
-        summary: 'List users of the current university',
+        operationId: 'listUsers',
+        summary: 'Lista os usuários da universidade atual',
+        description:
+          'Aceita busca por nome, e-mail ou cargo, além de filtros por perfil e situação. Nunca devolve o hash da senha.',
         querystring: listQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: paginated(userSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -104,9 +119,15 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['users'],
-        summary: 'Find a user of the current university',
+        operationId: 'getUser',
+        summary: 'Busca um usuário da universidade atual',
+        description: 'Usuários de outra universidade devolvem 404, mesmo que o id exista no banco.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: userSchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -129,9 +150,16 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['users'],
-        summary: 'Create a user inside the current university',
+        operationId: 'createUser',
+        summary: 'Cria um usuário na universidade atual',
+        description:
+          'A senha é gravada com hash bcrypt e o e-mail precisa ser único na plataforma. Somente um SUPER_ADMIN pode conceder o perfil SUPER_ADMIN. Requer UNIVERSITY_ADMIN.',
         body: createUserSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: userSchema,
+          ...errorResponses(401, 403, 409, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -172,10 +200,17 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['users'],
-        summary: 'Update a user of the current university',
+        operationId: 'updateUser',
+        summary: 'Atualiza um usuário da universidade atual',
+        description:
+          'Todos os campos são opcionais. Enviar password troca a senha; omitir mantém a atual. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         body: updateUserSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: userSchema,
+          ...errorResponses(401, 403, 404, 409, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -220,9 +255,16 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['users'],
-        summary: 'Delete a user of the current university',
+        operationId: 'deleteUser',
+        summary: 'Remove um usuário da universidade atual',
+        description:
+          'Não é permitido remover o próprio usuário. As atividades sob responsabilidade dele ficam sem responsável, sem serem apagadas. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -241,7 +283,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
 
       await prisma.user.delete({ where: { id: current.id } })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }

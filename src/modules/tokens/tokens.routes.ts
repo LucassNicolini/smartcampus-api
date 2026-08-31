@@ -7,6 +7,13 @@ import { hashPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { idParamsSchema } from '../../schemas/common.js'
+import { ingestTokenCreatedSchema, ingestTokenSchema } from '../../schemas/entities.js'
+import {
+  collection,
+  errorResponses,
+  noContentSchema,
+  tenantErrors,
+} from '../../schemas/responses.js'
 
 const createTokenSchema = z.object({
   name: z.string().min(3).max(120),
@@ -24,8 +31,15 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
       schema: {
         tags: ['ingest-tokens'],
-        summary: 'List the device tokens of the current university',
+        operationId: 'listIngestTokens',
+        summary: 'Lista os tokens dos dispositivos da universidade',
+        description:
+          'O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN ou EDITOR.',
         security: [{ bearerAuth: [] }],
+        response: {
+          200: collection(ingestTokenSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -58,9 +72,16 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
       schema: {
         tags: ['ingest-tokens'],
-        summary: 'Create a device token used by IoT devices to send records',
+        operationId: 'createIngestToken',
+        summary: 'Cria um token para um dispositivo IoT',
+        description:
+          'O token completo (`sc_<prefixo>_<segredo>`) é devolvido apenas nesta resposta e não pode ser recuperado depois, porque o banco guarda somente o hash do segredo. Informe activityId para restringir o dispositivo a uma única atividade. Requer UNIVERSITY_ADMIN.',
         body: createTokenSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: ingestTokenCreatedSchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -114,9 +135,18 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['ingest-tokens'],
-        summary: 'Revoke a device token',
+        operationId: 'revokeIngestToken',
+        summary: 'Revoga um token de dispositivo',
+        description:
+          'Mantém o histórico do token, mas passa a recusar novos envios com 401. Use quando um sensor for desativado ou o segredo vazar. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: z
+            .object({ id: z.string().uuid(), revokedAt: z.date().nullable() })
+            .describe('Token revogado'),
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request) => {
@@ -143,9 +173,16 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['ingest-tokens'],
-        summary: 'Delete a device token',
+        operationId: 'deleteIngestToken',
+        summary: 'Exclui um token de dispositivo',
+        description:
+          'Remove o token definitivamente. Os registros já enviados por ele continuam gravados. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -160,7 +197,7 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
 
       await prisma.ingestToken.delete({ where: { id: current.id } })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }

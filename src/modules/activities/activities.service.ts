@@ -118,7 +118,9 @@ export async function resolveMetricsInput(
   })
 }
 
-export function serializeActivity<T extends { categories: { category: unknown }[] }>(activity: T) {
+export function serializeActivity<T extends { categories: { category: unknown }[] }>(
+  activity: T,
+): Omit<T, 'categories'> & { categories: T['categories'][number]['category'][] } {
   const { categories, ...rest } = activity
 
   return {

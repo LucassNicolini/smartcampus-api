@@ -5,6 +5,14 @@ import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { hashPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
+import { universitySchema, universityWithCountsSchema } from '../../schemas/entities.js'
+import {
+  errorResponses,
+  noContentSchema,
+  paginated,
+  tenantErrors,
+  tenantResourceErrors,
+} from '../../schemas/responses.js'
 import {
   buildMeta,
   hexColorSchema,
@@ -80,9 +88,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['universities'],
-        summary: 'List universities visible to the session',
+        operationId: 'listUniversities',
+        summary: 'Lista as universidades visíveis para a sessão',
+        description:
+          'Um SUPER_ADMIN vê todas as universidades; os demais perfis veem apenas a própria. Aceita busca por nome, slug ou sigla e filtro por situação.',
         querystring: listQuerySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: paginated(universityWithCountsSchema),
+          ...tenantErrors,
+        },
       },
     },
     async (request) => {
@@ -124,8 +139,15 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['universities'],
-        summary: 'University bound to the current session',
+        operationId: 'getCurrentUniversity',
+        summary: 'Universidade da sessão atual',
+        description:
+          'Devolve a universidade resolvida pelo token, com a contagem de atividades, usuários e categorias próprias. É a rota usada pelas telas de configuração e pelo mapa administrativo.',
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universityWithCountsSchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -148,9 +170,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize(),
       schema: {
         tags: ['universities'],
-        summary: 'Create a university and optionally its first administrator',
+        operationId: 'createUniversity',
+        summary: 'Cria uma universidade e, opcionalmente, o primeiro administrador',
+        description:
+          'Exclusivo do SUPER_ADMIN. Gera o slug a partir do nome (ou usa o slug informado), cria os 12 tipos de medição padrão para a nova universidade e, se o objeto admin for enviado, também o usuário UNIVERSITY_ADMIN inicial. As 17 categorias dos ODS são compartilhadas pelo sistema e já ficam disponíveis.',
         body: createUniversitySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          201: universitySchema,
+          ...errorResponses(401, 403, 409, 422, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -202,9 +231,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
-        summary: 'Update the university of the current session',
+        operationId: 'updateCurrentUniversity',
+        summary: 'Atualiza a universidade da sessão',
+        description:
+          'Atualiza dados institucionais e identidade visual. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
         body: updateUniversitySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universitySchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -227,9 +263,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
-        summary: 'Define the campus map image used to pin activities',
+        operationId: 'setCurrentUniversityMap',
+        summary: 'Define a imagem do mapa do campus',
+        description:
+          'Grava a imagem usada para marcar e exibir os pins das atividades. Informe a largura e a altura originais para que a proporção do mapa seja respeitada no front (as coordenadas dos pins são percentuais e continuam válidas). Requer UNIVERSITY_ADMIN.',
         body: mapSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universitySchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -251,9 +294,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['universities'],
-        summary: 'Find a university by slug',
+        operationId: 'getUniversityBySlug',
+        summary: 'Busca uma universidade pelo slug',
+        description:
+          'Só devolve a universidade da própria sessão; um SUPER_ADMIN pode consultar qualquer uma.',
         params: slugParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universitySchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -273,9 +323,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['universities'],
-        summary: 'Find a university by id',
+        operationId: 'getUniversity',
+        summary: 'Busca uma universidade pelo id',
+        description:
+          'Só devolve a universidade da própria sessão; um SUPER_ADMIN pode consultar qualquer uma.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universitySchema,
+          ...tenantResourceErrors,
+        },
       },
     },
     async (request) => {
@@ -294,10 +351,17 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
-        summary: 'Update a university by id',
+        operationId: 'updateUniversity',
+        summary: 'Atualiza uma universidade pelo id',
+        description:
+          'Mesma operação de PATCH /universities/current, útil para o SUPER_ADMIN atuar em outra universidade. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         body: updateUniversitySchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          200: universitySchema,
+          ...errorResponses(401, 403, 404, 422, 429),
+        },
       },
     },
     async (request) => {
@@ -323,9 +387,16 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     {
       schema: {
         tags: ['universities'],
-        summary: 'Delete a university',
+        operationId: 'deleteUniversity',
+        summary: 'Remove uma universidade',
+        description:
+          'Exclusivo do SUPER_ADMIN. Apaga em cascata usuários, categorias próprias, atividades, medições, registros e tokens da universidade.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
+        response: {
+          204: noContentSchema,
+          ...errorResponses(401, 403, 404, 429),
+        },
       },
     },
     async (request, reply) => {
@@ -335,7 +406,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
 
       await prisma.university.delete({ where: { id: request.params.id } })
 
-      return reply.status(204).send()
+      return reply.status(204).send(null)
     },
   )
 }
