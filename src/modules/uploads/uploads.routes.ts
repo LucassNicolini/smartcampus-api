@@ -52,7 +52,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/presign',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
       schema: {
         tags: ['uploads'],
@@ -64,7 +64,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
 2. Envie o arquivo com \`PUT\` para a \`uploadUrl\` devolvida, usando o mesmo content-type.
 3. Salve a \`publicUrl\` no cadastro correspondente (por exemplo em PUT /universities/current/map).
 
-A chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN ou EDITOR.`,
+A chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.`,
         body: presignSchema,
         security: [{ bearerAuth: [] }],
         response: {

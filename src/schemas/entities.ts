@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const userRoleSchema = z
-  .enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'EDITOR', 'VIEWER'])
+  .enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'])
   .describe('Perfil de acesso do usuário')
 
 export const activityKindSchema = z
@@ -74,7 +74,6 @@ export const userSchema = z
     name: z.string(),
     email: z.string(),
     role: userRoleSchema,
-    jobTitle: z.string().nullable(),
     avatarUrl: z.string().nullable(),
     isActive: z.boolean(),
     lastLoginAt: nullableDateTime,
@@ -216,7 +215,6 @@ export const activityDetailSchema = activityBaseSchema
           id: z.string().uuid(),
           name: z.string(),
           email: z.string(),
-          jobTitle: z.string().nullable(),
           avatarUrl: z.string().nullable(),
         }),
       )
@@ -492,7 +490,6 @@ export const publicActivityDetailSchema = z
     responsibles: z.array(
       z.object({
         name: z.string(),
-        jobTitle: z.string().nullable(),
         avatarUrl: z.string().nullable(),
       }),
     ),
@@ -542,7 +539,6 @@ export const sessionUserSchema = z
     email: z.string(),
     role: userRoleSchema,
     avatarUrl: z.string().nullable(),
-    jobTitle: z.string().nullable(),
   })
   .describe('Usuário autenticado')
 
@@ -577,7 +573,6 @@ export const profileResponseSchema = z
       name: z.string(),
       email: z.string(),
       role: userRoleSchema,
-      jobTitle: z.string().nullable(),
       avatarUrl: z.string().nullable(),
       lastLoginAt: nullableDateTime,
       university: z

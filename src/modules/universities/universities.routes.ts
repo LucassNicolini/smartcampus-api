@@ -49,7 +49,6 @@ const createUniversitySchema = universityBaseSchema.extend({
       name: z.string().min(3).max(160),
       email: z.string().email(),
       password: z.string().min(8),
-      jobTitle: z.string().max(120).optional(),
     })
     .optional(),
 })
@@ -216,7 +215,6 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
             slug: adminSlug,
             name: admin.name,
             email: admin.email.toLowerCase(),
-            jobTitle: admin.jobTitle,
             passwordHash: await hashPassword(admin.password),
             role: 'UNIVERSITY_ADMIN',
           },

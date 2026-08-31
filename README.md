@@ -132,12 +132,19 @@ Pontos importantes:
 
 ## Perfis de acesso
 
-| Papel              | Pode                                                                 |
-| ------------------ | -------------------------------------------------------------------- |
-| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |
-| `EDITOR`           | Criar atividades, medições e registros                               |
-| `VIEWER`           | Somente leitura                                                      |
-| `SUPER_ADMIN`      | Criar universidades e atuar em qualquer tenant                       |
+| Papel              | Pode                                                                            |
+| ------------------ | ------------------------------------------------------------------------------- |
+| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens            |
+| `ACTION_MANAGER`   | Gerenciar as **ações** da universidade, com os registros e as medições delas    |
+| `PROJECT_MANAGER`  | Gerenciar os **projetos** da universidade, com os registros e as medições deles |
+| `SUPER_ADMIN`      | Criar universidades e atuar em qualquer tenant                                  |
+
+A leitura é liberada para os três primeiros perfis; o escopo vale para a escrita. Um
+`ACTION_MANAGER` que tente criar ou alterar uma atividade `PROJECT` (ou lançar registro/medição
+nela) recebe `403`, e vice-versa — a checagem está em `assertRoleCanManageKind` e
+`assertRoleCanManageActivity` (`src/modules/activities/activities.service.ts`).
+
+O usuário não tem campo de cargo: nome, e-mail, perfil e situação bastam.
 
 O seed cria um usuário de cada um dos três primeiros perfis. O `SUPER_ADMIN` permanece disponível
 no sistema para operar várias universidades, mas não é criado automaticamente.
@@ -212,21 +219,21 @@ Prefixo REST: `/api/v1`.
 
 ### Atividades e registros
 
-| Método | Rota                             | Descrição                                     |
-| ------ | -------------------------------- | --------------------------------------------- |
-| GET    | `/activities`                    | Lista com busca, tipo, status e categorias    |
-| GET    | `/activities/map`                | Atividades com pin para o mapa administrativo |
-| GET    | `/activities/slug/:slug`         | Detalhe por slug                              |
-| GET    | `/activities/:id`                | Detalhe por id                                |
-| GET    | `/activities/:id/dashboard`      | Séries e agregações por medição               |
-| POST   | `/activities`                    | Cria atividade com categorias, pin e medições |
-| PATCH  | `/activities/:id`                | Atualiza atividade                            |
-| PUT    | `/activities/:id/location`       | Grava o pin (x/y em %) no mapa do campus      |
-| GET    | `/activities/:id/records/export` | Exporta registros em CSV                      |
-| GET    | `/records`                       | Lista registros com filtros                   |
-| POST   | `/records`                       | Cria um registro ou um lote (até 500)         |
-| PATCH  | `/records/:id`                   | Atualiza registro                             |
-| GET    | `/dashboard/overview`            | Indicadores consolidados da universidade      |
+| Método | Rota                             | Descrição                                                                  |
+| ------ | -------------------------------- | -------------------------------------------------------------------------- |
+| GET    | `/activities`                    | Lista com busca, tipo, status, categorias e período (`startFrom`, `endTo`) |
+| GET    | `/activities/map`                | Atividades com pin para o mapa administrativo                              |
+| GET    | `/activities/slug/:slug`         | Detalhe por slug                                                           |
+| GET    | `/activities/:id`                | Detalhe por id                                                             |
+| GET    | `/activities/:id/dashboard`      | Séries e agregações por medição                                            |
+| POST   | `/activities`                    | Cria atividade com categorias, pin e medições                              |
+| PATCH  | `/activities/:id`                | Atualiza atividade                                                         |
+| PUT    | `/activities/:id/location`       | Grava o pin (x/y em %) no mapa do campus                                   |
+| GET    | `/activities/:id/records/export` | Exporta registros em CSV                                                   |
+| GET    | `/records`                       | Lista registros com filtros                                                |
+| POST   | `/records`                       | Cria um registro ou um lote (até 500)                                      |
+| PATCH  | `/records/:id`                   | Atualiza registro                                                          |
+| GET    | `/dashboard/overview`            | Indicadores consolidados da universidade                                   |
 
 ### Rotas públicas
 

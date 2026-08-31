@@ -10,8 +10,8 @@ datasource db {
 enum UserRole {
   SUPER_ADMIN
   UNIVERSITY_ADMIN
-  EDITOR
-  VIEWER
+  ACTION_MANAGER
+  PROJECT_MANAGER
 }
 
 enum ActivityKind {
@@ -91,8 +91,7 @@ model User {
   name         String
   email        String    @unique
   passwordHash String
-  role         UserRole  @default(VIEWER)
-  jobTitle     String?
+  role         UserRole  @default(ACTION_MANAGER)
   avatarUrl    String?
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?

@@ -307,7 +307,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           updatedAt: true,
           responsibles: {
             orderBy: { user: { name: 'asc' } },
-            include: { user: { select: { name: true, jobTitle: true, avatarUrl: true } } },
+            include: { user: { select: { name: true, avatarUrl: true } } },
           },
           categories: { include: { category: { select: publicCategorySelect } } },
           metrics: {

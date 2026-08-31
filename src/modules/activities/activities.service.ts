@@ -1,5 +1,5 @@
-import type { Prisma } from '@prisma/client'
-import { UnprocessableError } from '../../lib/errors.js'
+import type { ActivityKind, Prisma, UserRole } from '@prisma/client'
+import { ForbiddenError, UnprocessableError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { slugify } from '../../lib/slug.js'
 import type { activityMetricInputSchema } from './activities.schemas.js'
@@ -30,12 +30,41 @@ export const activityInclude = {
   responsibles: {
     orderBy: { user: { name: 'asc' } },
     include: {
-      user: { select: { id: true, name: true, email: true, jobTitle: true, avatarUrl: true } },
+      user: { select: { id: true, name: true, email: true, avatarUrl: true } },
     },
   },
   university: { select: { id: true, slug: true, name: true, mapImageUrl: true } },
   _count: { select: { records: true } },
 } satisfies Prisma.ActivityInclude
+
+const kindByRole = {
+  ACTION_MANAGER: 'ACTION',
+  PROJECT_MANAGER: 'PROJECT',
+} as const
+
+export function assertRoleCanManageKind(role: UserRole, kind: ActivityKind): void {
+  const allowed = kindByRole[role as keyof typeof kindByRole]
+
+  if (allowed && allowed !== kind) {
+    throw new ForbiddenError(
+      allowed === 'ACTION' ? 'This user only manages actions' : 'This user only manages projects',
+    )
+  }
+}
+
+export async function assertRoleCanManageActivity(
+  role: UserRole,
+  activityId: string,
+): Promise<void> {
+  if (!(role in kindByRole)) return
+
+  const activity = await prisma.activity.findUnique({
+    where: { id: activityId },
+    select: { kind: true },
+  })
+
+  if (activity) assertRoleCanManageKind(role, activity.kind)
+}
 
 export async function assertCategoriesAvailable(
   universityId: string,

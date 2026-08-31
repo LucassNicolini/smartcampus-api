@@ -68,7 +68,6 @@ const userRows = seedUsers
         text(user.email.toLowerCase()),
         text(passwordHash),
         text(user.role),
-        text(user.jobTitle),
       ].join(', '),
       ')',
     ].join(''),
@@ -177,23 +176,22 @@ ON CONFLICT ("universityId", slug) DO NOTHING;
 --    O hash abaixo é bcrypt; para trocar a senha rode npm run db:seed:sql novamente
 --    depois de alterar seedPassword em prisma/seed-data.ts.
 INSERT INTO "User" (
-  id, "universityId", slug, name, email, "passwordHash", role, "jobTitle",
+  id, "universityId", slug, name, email, "passwordHash", role,
   "isActive", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.email,
-  dados."passwordHash", dados.role::"UserRole", dados."jobTitle", true, now(), now()
+  dados."passwordHash", dados.role::"UserRole", true, now(), now()
 FROM "University" universidade
 CROSS JOIN (
   VALUES
 ${userRows}
-) AS dados(slug, name, email, "passwordHash", role, "jobTitle")
+) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = ${text(seedUniversity.slug)}
 ON CONFLICT (email) DO UPDATE SET
   "universityId" = EXCLUDED."universityId",
   name = EXCLUDED.name,
   role = EXCLUDED.role,
-  "jobTitle" = EXCLUDED."jobTitle",
   "passwordHash" = EXCLUDED."passwordHash",
   "isActive" = true,
   "updatedAt" = now();

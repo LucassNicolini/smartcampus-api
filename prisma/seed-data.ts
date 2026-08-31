@@ -27,7 +27,6 @@ export type SeedUser = {
   name: string
   email: string
   role: UserRole
-  jobTitle: string
 }
 
 export const seedUsers: SeedUser[] = [
@@ -36,21 +35,18 @@ export const seedUsers: SeedUser[] = [
     name: 'Marina Souza',
     email: 'admin@smartcampus.dev',
     role: 'UNIVERSITY_ADMIN',
-    jobTitle: 'Coordenação de Sustentabilidade',
   },
   {
-    slug: 'editor',
+    slug: 'gestao-de-projetos',
     name: 'Rafael Lima',
-    email: 'editor@smartcampus.dev',
-    role: 'EDITOR',
-    jobTitle: 'Analista de Projetos Ambientais',
+    email: 'projetos@smartcampus.dev',
+    role: 'PROJECT_MANAGER',
   },
   {
-    slug: 'visualizador',
+    slug: 'gestao-de-acoes',
     name: 'Beatriz Alves',
-    email: 'viewer@smartcampus.dev',
-    role: 'VIEWER',
-    jobTitle: 'Assessoria de Comunicação',
+    email: 'acoes@smartcampus.dev',
+    role: 'ACTION_MANAGER',
   },
 ]
 

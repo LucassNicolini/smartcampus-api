@@ -36,6 +36,8 @@ import {
 import {
   activityInclude,
   assertCategoriesAvailable,
+  assertRoleCanManageActivity,
+  assertRoleCanManageKind,
   assertResponsiblesBelong,
   resolveMetricsInput,
   serializeActivity,
@@ -73,8 +75,19 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request) => {
       const universityId = request.tenantId()
-      const { page, perPage, search, kind, status, categories, onlyWithLocation, isPublic, sort } =
-        request.query
+      const {
+        page,
+        perPage,
+        search,
+        kind,
+        status,
+        categories,
+        onlyWithLocation,
+        isPublic,
+        startFrom,
+        endTo,
+        sort,
+      } = request.query
       const pagination = { page, perPage }
 
       const where: Prisma.ActivityWhereInput = {
@@ -104,6 +117,8 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
               ],
             }
           : {}),
+        ...(startFrom ? { startDate: { gte: startFrom } } : {}),
+        ...(endTo ? { endDate: { lte: endTo } } : {}),
       }
 
       const [rows, total] = await Promise.all([
@@ -285,13 +300,13 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['activities'],
         operationId: 'createActivity',
         summary: 'Cria uma atividade (projeto ou ação)',
         description:
-          'Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         body: createActivitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -303,6 +318,8 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const universityId = request.tenantId()
       const { categoryIds, metrics, responsibleIds, ...data } = request.body
+
+      assertRoleCanManageKind(request.auth!.role, data.kind)
 
       await assertCategoriesAvailable(universityId, categoryIds)
       await assertResponsiblesBelong(universityId, responsibleIds)
@@ -343,13 +360,13 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['activities'],
         operationId: 'updateActivity',
         summary: 'Atualiza uma atividade',
         description:
-          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: updateActivitySchema,
         security: [{ bearerAuth: [] }],
@@ -369,7 +386,11 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       if (!current) throw new NotFoundError('Activity')
 
+      await assertRoleCanManageActivity(request.auth!.role, current.id)
+
       const { categoryIds, responsibleIds, ...data } = request.body
+
+      if (data.kind) assertRoleCanManageKind(request.auth!.role, data.kind)
 
       if (categoryIds) await assertCategoriesAvailable(universityId, categoryIds)
       await assertResponsiblesBelong(universityId, responsibleIds)
@@ -412,13 +433,13 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.put(
     '/:id/location',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['activities'],
         operationId: 'setActivityLocation',
         summary: 'Marca a atividade no mapa do campus',
         description:
-          'Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: locationSchema,
         security: [{ bearerAuth: [] }],
@@ -437,6 +458,8 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!current) throw new NotFoundError('Activity')
+
+      await assertRoleCanManageActivity(request.auth!.role, current.id)
 
       const activity = await prisma.activity.update({
         where: { id: current.id },

@@ -68,15 +68,15 @@ gravação é filtrada por ela, inclusive nas sub-rotas de medições e registro
 | Perfil | Pode |
 | --- | --- |
 | \`UNIVERSITY_ADMIN\` | Configurar a universidade, usuários, categorias, atividades e tokens |
-| \`EDITOR\` | Criar atividades, medições e registros |
-| \`VIEWER\` | Somente leitura |
-| \`SUPER_ADMIN\` | Criar/remover universidades e atuar em qualquer tenant |
+| \`ACTION_MANAGER\` | Gerenciar as **ações** da universidade (e os registros delas) |
+| \`PROJECT_MANAGER\` | Gerenciar os **projetos** da universidade (e os registros deles) |
+| \`SUPER_ADMIN\` | Criar universidades e atuar em qualquer tenant |
 
-O seed cria apenas os três primeiros perfis, um usuário de cada, para a universidade que ele
-mesmo cadastra. O \`SUPER_ADMIN\` continua existindo no sistema para operar múltiplas
-universidades, mas nenhum usuário desse tipo é criado automaticamente: novas universidades saem
-de um novo \`npm run db:seed\` (com outras variáveis \`SEED_*\`) ou de um \`SUPER_ADMIN\`
-cadastrado manualmente.
+O seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo
+cadastra. A leitura é liberada para os três; a diferença está na escrita: um \`ACTION_MANAGER\`
+só cria e altera atividades do tipo \`ACTION\` (com os registros e as medições delas), e um
+\`PROJECT_MANAGER\` só as do tipo \`PROJECT\`. O \`SUPER_ADMIN\` continua existindo para operar
+várias universidades, mas nenhum usuário desse tipo é criado automaticamente.
 
 ## Rate limit
 

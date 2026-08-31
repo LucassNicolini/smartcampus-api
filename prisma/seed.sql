@@ -127,25 +127,24 @@ ON CONFLICT ("universityId", slug) DO NOTHING;
 --    O hash abaixo é bcrypt; para trocar a senha rode npm run db:seed:sql novamente
 --    depois de alterar seedPassword em prisma/seed-data.ts.
 INSERT INTO "User" (
-  id, "universityId", slug, name, email, "passwordHash", role, "jobTitle",
+  id, "universityId", slug, name, email, "passwordHash", role,
   "isActive", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.email,
-  dados."passwordHash", dados.role::"UserRole", dados."jobTitle", true, now(), now()
+  dados."passwordHash", dados.role::"UserRole", true, now(), now()
 FROM "University" universidade
 CROSS JOIN (
   VALUES
-    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$fhSN0BCBkHDuFLZ/KJa1mOqb/bwlHGcSEnIbuW9W3DS85kY74Qg8m', 'UNIVERSITY_ADMIN', 'Coordenação de Sustentabilidade'),
-    ('editor', 'Rafael Lima', 'editor@smartcampus.dev', '$2b$10$fhSN0BCBkHDuFLZ/KJa1mOqb/bwlHGcSEnIbuW9W3DS85kY74Qg8m', 'EDITOR', 'Analista de Projetos Ambientais'),
-    ('visualizador', 'Beatriz Alves', 'viewer@smartcampus.dev', '$2b$10$fhSN0BCBkHDuFLZ/KJa1mOqb/bwlHGcSEnIbuW9W3DS85kY74Qg8m', 'VIEWER', 'Assessoria de Comunicação')
-) AS dados(slug, name, email, "passwordHash", role, "jobTitle")
+    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'UNIVERSITY_ADMIN'),
+    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'PROJECT_MANAGER'),
+    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'ACTION_MANAGER')
+) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = 'smart-campus'
 ON CONFLICT (email) DO UPDATE SET
   "universityId" = EXCLUDED."universityId",
   name = EXCLUDED.name,
   role = EXCLUDED.role,
-  "jobTitle" = EXCLUDED."jobTitle",
   "passwordHash" = EXCLUDED."passwordHash",
   "isActive" = true,
   "updatedAt" = now();

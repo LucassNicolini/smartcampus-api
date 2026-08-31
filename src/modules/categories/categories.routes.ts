@@ -136,13 +136,13 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['categories'],
         operationId: 'createCategory',
         summary: 'Cria uma categoria própria da universidade',
         description:
-          'A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.',
         body: createCategorySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -173,7 +173,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['categories'],
         operationId: 'updateCategory',

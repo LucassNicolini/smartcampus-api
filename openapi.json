@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Smart Campus API",
-    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `EDITOR` | Criar atividades, medições e registros |\n| `VIEWER` | Somente leitura |\n| `SUPER_ADMIN` | Criar/remover universidades e atuar em qualquer tenant |\n\nO seed cria apenas os três primeiros perfis, um usuário de cada, para a universidade que ele\nmesmo cadastra. O `SUPER_ADMIN` continua existindo no sistema para operar múltiplas\nuniversidades, mas nenhum usuário desse tipo é criado automaticamente: novas universidades saem\nde um novo `npm run db:seed` (com outras variáveis `SEED_*`) ou de um `SUPER_ADMIN`\ncadastrado manualmente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3333/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
+    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e os registros delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade (e os registros deles) |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (com os registros e as medições delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3333/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
     "version": "0.1.0",
     "contact": {
       "name": "Smart Campus",
@@ -340,16 +340,12 @@
                 "enum": [
                   "SUPER_ADMIN",
                   "UNIVERSITY_ADMIN",
-                  "EDITOR",
-                  "VIEWER"
+                  "ACTION_MANAGER",
+                  "PROJECT_MANAGER"
                 ],
                 "description": "Perfil de acesso do usuário"
               },
               "avatarUrl": {
-                "type": "string",
-                "nullable": true
-              },
-              "jobTitle": {
                 "type": "string",
                 "nullable": true
               }
@@ -360,8 +356,7 @@
               "name",
               "email",
               "role",
-              "avatarUrl",
-              "jobTitle"
+              "avatarUrl"
             ],
             "additionalProperties": false,
             "description": "Usuário autenticado"
@@ -437,14 +432,10 @@
                 "enum": [
                   "SUPER_ADMIN",
                   "UNIVERSITY_ADMIN",
-                  "EDITOR",
-                  "VIEWER"
+                  "ACTION_MANAGER",
+                  "PROJECT_MANAGER"
                 ],
                 "description": "Perfil de acesso do usuário"
-              },
-              "jobTitle": {
-                "type": "string",
-                "nullable": true
               },
               "avatarUrl": {
                 "type": "string",
@@ -503,7 +494,6 @@
               "name",
               "email",
               "role",
-              "jobTitle",
               "avatarUrl",
               "lastLoginAt",
               "university"
@@ -807,14 +797,10 @@
             "enum": [
               "SUPER_ADMIN",
               "UNIVERSITY_ADMIN",
-              "EDITOR",
-              "VIEWER"
+              "ACTION_MANAGER",
+              "PROJECT_MANAGER"
             ],
             "description": "Perfil de acesso do usuário"
-          },
-          "jobTitle": {
-            "type": "string",
-            "nullable": true
           },
           "avatarUrl": {
             "type": "string",
@@ -863,7 +849,6 @@
           "name",
           "email",
           "role",
-          "jobTitle",
           "avatarUrl",
           "isActive",
           "lastLoginAt",
@@ -1576,10 +1561,6 @@
                 "email": {
                   "type": "string"
                 },
-                "jobTitle": {
-                  "type": "string",
-                  "nullable": true
-                },
                 "avatarUrl": {
                   "type": "string",
                   "nullable": true
@@ -1589,7 +1570,6 @@
                 "id",
                 "name",
                 "email",
-                "jobTitle",
                 "avatarUrl"
               ],
               "additionalProperties": false
@@ -3071,10 +3051,6 @@
                 "name": {
                   "type": "string"
                 },
-                "jobTitle": {
-                  "type": "string",
-                  "nullable": true
-                },
                 "avatarUrl": {
                   "type": "string",
                   "nullable": true
@@ -3082,7 +3058,6 @@
               },
               "required": [
                 "name",
-                "jobTitle",
                 "avatarUrl"
               ],
               "additionalProperties": false
@@ -4481,10 +4456,6 @@
                       "password": {
                         "type": "string",
                         "minLength": 8
-                      },
-                      "jobTitle": {
-                        "type": "string",
-                        "maxLength": 120
                       }
                     },
                     "required": [
@@ -5282,8 +5253,8 @@
               "enum": [
                 "SUPER_ADMIN",
                 "UNIVERSITY_ADMIN",
-                "EDITOR",
-                "VIEWER"
+                "ACTION_MANAGER",
+                "PROJECT_MANAGER"
               ]
             },
             "in": "query",
@@ -5400,15 +5371,10 @@
                     "enum": [
                       "SUPER_ADMIN",
                       "UNIVERSITY_ADMIN",
-                      "EDITOR",
-                      "VIEWER"
+                      "ACTION_MANAGER",
+                      "PROJECT_MANAGER"
                     ],
-                    "default": "VIEWER"
-                  },
-                  "jobTitle": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "nullable": true
+                    "default": "ACTION_MANAGER"
                   },
                   "avatarUrl": {
                     "type": "string",
@@ -5604,15 +5570,10 @@
                     "enum": [
                       "SUPER_ADMIN",
                       "UNIVERSITY_ADMIN",
-                      "EDITOR",
-                      "VIEWER"
+                      "ACTION_MANAGER",
+                      "PROJECT_MANAGER"
                     ],
-                    "default": "VIEWER"
-                  },
-                  "jobTitle": {
-                    "type": "string",
-                    "maxLength": 120,
-                    "nullable": true
+                    "default": "ACTION_MANAGER"
                   },
                   "avatarUrl": {
                     "type": "string",
@@ -5835,7 +5796,7 @@
         "tags": [
           "categories"
         ],
-        "description": "A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6267,6 +6228,26 @@
           {
             "schema": {
               "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "startFrom",
+            "required": false,
+            "description": "Traz apenas atividades que começam nesta data ou depois"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "endTo",
+            "required": false,
+            "description": "Traz apenas atividades que terminam nesta data ou antes"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "recent",
                 "title",
@@ -6349,7 +6330,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6882,7 +6863,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7181,7 +7162,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7428,7 +7409,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7644,7 +7625,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7888,7 +7869,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -8067,7 +8048,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -8402,7 +8383,7 @@
         "tags": [
           "records"
         ],
-        "description": "Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -8598,7 +8579,7 @@
         "tags": [
           "records"
         ],
-        "description": "Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -9033,7 +9014,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo`, `university-login-image`, `university-favicon`, `category-icon` ou `activity-cover`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo`, `university-login-image`, `university-favicon`, `category-icon` ou `activity-cover`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9259,7 +9240,7 @@
         "tags": [
           "ingest-tokens"
         ],
-        "description": "O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
         "security": [
           {
             "bearerAuth": []

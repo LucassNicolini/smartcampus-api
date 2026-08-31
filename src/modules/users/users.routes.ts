@@ -15,14 +15,13 @@ import {
   tenantResourceErrors,
 } from '../../schemas/responses.js'
 
-const roleSchema = z.enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'EDITOR', 'VIEWER'])
+const roleSchema = z.enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'])
 
 const createUserSchema = z.object({
   name: z.string().min(3).max(160),
   email: z.string().email(),
   password: z.string().min(8).max(72),
-  role: roleSchema.default('VIEWER'),
-  jobTitle: z.string().max(120).optional().nullable(),
+  role: roleSchema.default('ACTION_MANAGER'),
   avatarUrl: z.string().max(500).optional().nullable(),
   isActive: z.boolean().default(true),
 })
@@ -47,7 +46,6 @@ const userSelect = {
   name: true,
   email: true,
   role: true,
-  jobTitle: true,
   avatarUrl: true,
   isActive: true,
   lastLoginAt: true,
@@ -93,7 +91,6 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
               OR: [
                 { name: { contains: search, mode: 'insensitive' } },
                 { email: { contains: search, mode: 'insensitive' } },
-                { jobTitle: { contains: search, mode: 'insensitive' } },
               ],
             }
           : {}),

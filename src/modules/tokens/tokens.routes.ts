@@ -23,13 +23,13 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
   typed.get(
     '/',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['ingest-tokens'],
         operationId: 'listIngestTokens',
         summary: 'Lista os tokens dos dispositivos da universidade',
         description:
-          'O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.',
         security: [{ bearerAuth: [] }],
         response: {
           200: collection(ingestTokenSchema),

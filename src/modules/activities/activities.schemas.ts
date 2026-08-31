@@ -75,6 +75,14 @@ export const listActivitiesQuerySchema = paginationSchema.extend({
     .enum(['true', 'false'])
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
+  startFrom: z.coerce
+    .date()
+    .optional()
+    .describe('Traz apenas atividades que começam nesta data ou depois'),
+  endTo: z.coerce
+    .date()
+    .optional()
+    .describe('Traz apenas atividades que terminam nesta data ou antes'),
   sort: z.enum(['recent', 'title', 'records']).default('recent'),
 })
 

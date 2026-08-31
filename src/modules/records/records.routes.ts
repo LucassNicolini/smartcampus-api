@@ -12,6 +12,7 @@ import {
 } from '../../schemas/entities.js'
 import { collection, errorResponses, paginated, tenantErrors } from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
+import { assertRoleCanManageActivity } from '../activities/activities.service.js'
 import { createActivityRecords, findActivityForScope } from './records.service.js'
 
 const valueSchema = z.union([z.number(), z.string(), z.boolean()])
@@ -119,14 +120,14 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       config: { rateLimit: { max: 600, timeWindow: '1 minute' } },
       schema: {
         tags: ['records'],
         operationId: 'createRecords',
         summary: 'Cria um registro ou um lote de registros',
         description:
-          'Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         body: createRecordSchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -144,6 +145,8 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
         activityId: body.activityId,
         activitySlug: body.activitySlug,
       })
+
+      await assertRoleCanManageActivity(request.auth!.role, activity.id)
 
       const items =
         body.records ??
@@ -182,13 +185,13 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['records'],
         operationId: 'updateRecord',
         summary: 'Atualiza um registro',
         description:
-          'Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: updateRecordSchema,
         security: [{ bearerAuth: [] }],
@@ -207,6 +210,8 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!current) throw new NotFoundError('Record')
+
+      await assertRoleCanManageActivity(request.auth!.role, current.activityId)
 
       const { value, ...rest } = request.body
 

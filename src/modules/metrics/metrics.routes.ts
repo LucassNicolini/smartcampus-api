@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
+import { assertRoleCanManageActivity } from '../activities/activities.service.js'
 import { buildUniqueSlug, slugify } from '../../lib/slug.js'
 import { hexColorSchema, idParamsSchema } from '../../schemas/common.js'
 import {
@@ -85,13 +86,13 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/templates',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['metrics'],
         operationId: 'createMetricTemplate',
         summary: 'Cria um tipo de medição no catálogo',
         description:
-          'O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         body: templateBodySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -152,13 +153,13 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/templates/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['metrics'],
         operationId: 'updateMetricTemplate',
         summary: 'Atualiza um tipo de medição do catálogo',
         description:
-          'Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: templateBodySchema.partial(),
         security: [{ bearerAuth: [] }],
@@ -222,13 +223,13 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/activity/:activityId',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['metrics'],
         operationId: 'addActivityMetric',
         summary: 'Adiciona uma medição a uma atividade',
         description:
-          'Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: activityParamsSchema,
         body: activityMetricInputSchema,
         security: [{ bearerAuth: [] }],
@@ -247,6 +248,8 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!activity) throw new NotFoundError('Activity')
+
+      await assertRoleCanManageActivity(request.auth!.role, activity.id)
 
       const [resolved] = await resolveMetricsInput(universityId, [request.body])
 
@@ -284,13 +287,13 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
       schema: {
         tags: ['metrics'],
         operationId: 'updateActivityMetric',
         summary: 'Atualiza a configuração de uma medição da atividade',
         description:
-          'Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: updateMetricSchema,
         security: [{ bearerAuth: [] }],
@@ -309,6 +312,8 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!current) throw new NotFoundError('Activity measurement')
+
+      await assertRoleCanManageActivity(request.auth!.role, current.activityId)
 
       const metric = await prisma.activityMetric.update({
         where: { id: current.id },

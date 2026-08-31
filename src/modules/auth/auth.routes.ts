@@ -87,7 +87,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           email: user.email,
           role: user.role,
           avatarUrl: user.avatarUrl,
-          jobTitle: user.jobTitle,
         },
         university: user.university,
       }
@@ -120,7 +119,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           name: true,
           email: true,
           role: true,
-          jobTitle: true,
           avatarUrl: true,
           lastLoginAt: true,
           university: {

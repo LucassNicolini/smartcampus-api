@@ -90,7 +90,6 @@ async function seedTeam(universityId: string): Promise<void> {
         universityId,
         name: user.name,
         role: user.role,
-        jobTitle: user.jobTitle,
         isActive: true,
         passwordHash,
       },
@@ -100,7 +99,6 @@ async function seedTeam(universityId: string): Promise<void> {
         name: user.name,
         email: user.email.toLowerCase(),
         role: user.role,
-        jobTitle: user.jobTitle,
         passwordHash,
       },
     })
