@@ -14,7 +14,6 @@ import {
 import {
   collection,
   errorResponses,
-  noContentSchema,
   tenantErrors,
   tenantResourceErrors,
 } from '../../schemas/responses.js'
@@ -183,40 +182,6 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
     },
   )
 
-  typed.delete(
-    '/templates/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN'),
-      schema: {
-        tags: ['metrics'],
-        operationId: 'deleteMetricTemplate',
-        summary: 'Remove um tipo de medição do catálogo',
-        description:
-          'As medições das atividades que usavam o tipo continuam funcionando, apenas ficam sem a referência ao catálogo. Requer UNIVERSITY_ADMIN.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.metricTemplate.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true },
-      })
-
-      if (!current) throw new NotFoundError('Measurement type')
-
-      await prisma.metricTemplate.delete({ where: { id: current.id } })
-
-      return reply.status(204).send(null)
-    },
-  )
-
   typed.get(
     '/activity/:activityId',
     {
@@ -358,47 +323,6 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       return metric
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
-      schema: {
-        tags: ['metrics'],
-        operationId: 'deleteActivityMetric',
-        summary: 'Remove uma medição da atividade',
-        description:
-          'Apaga também todos os registros já recebidos nessa medição. Publica metric.deleted no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.activityMetric.findFirst({
-        where: { id: request.params.id, activity: { universityId } },
-        select: { id: true, activityId: true },
-      })
-
-      if (!current) throw new NotFoundError('Activity measurement')
-
-      await prisma.activityMetric.delete({ where: { id: current.id } })
-
-      publish({
-        event: 'metric.deleted',
-        universityId,
-        activityId: current.activityId,
-        payload: { id: current.id },
-      })
-
-      return reply.status(204).send(null)
     },
   )
 }

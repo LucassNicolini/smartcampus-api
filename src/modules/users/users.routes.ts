@@ -10,7 +10,6 @@ import { buildMeta, idParamsSchema, paginationSchema, skipTake } from '../../sch
 import { userSchema } from '../../schemas/entities.js'
 import {
   errorResponses,
-  noContentSchema,
   paginated,
   tenantErrors,
   tenantResourceErrors,
@@ -246,44 +245,6 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         },
         select: userSelect,
       })
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN'),
-      schema: {
-        tags: ['users'],
-        operationId: 'deleteUser',
-        summary: 'Remove um usuário da universidade atual',
-        description:
-          'Não é permitido remover o próprio usuário. As atividades sob responsabilidade dele ficam sem responsável, sem serem apagadas. Requer UNIVERSITY_ADMIN.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      if (request.params.id === request.auth!.userId) {
-        throw new ForbiddenError('You cannot delete your own user')
-      }
-
-      const current = await prisma.user.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true },
-      })
-
-      if (!current) throw new NotFoundError('User')
-
-      await prisma.user.delete({ where: { id: current.id } })
-
-      return reply.status(204).send(null)
     },
   )
 }

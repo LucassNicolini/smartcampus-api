@@ -134,7 +134,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listPublicCategories',
         summary: 'Categorias disponíveis para filtrar o mapa público',
         description:
-          'Devolve os 17 ODS e as categorias próprias da universidade, cada uma com o total de atividades públicas dela. É a lista usada na barra de filtros do mapa: nenhuma selecionada mostra todas as atividades.',
+          'Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT).',
         params: universityParamsSchema,
         response: {
           200: collection(publicCategorySchema),
@@ -145,20 +145,21 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const university = await findUniversityBySlug(request.params.university)
 
+      const mappedActivity = {
+        universityId: university.id,
+        isPublic: true,
+        status: { not: 'DRAFT' },
+      } satisfies Prisma.ActivityWhereInput
+
       const categories = await prisma.category.findMany({
         where: {
           isActive: true,
           OR: [{ universityId: university.id }, { universityId: null, isSystem: true }],
+          activities: { some: { activity: mappedActivity } },
         },
         select: {
           ...publicCategorySelect,
-          _count: {
-            select: {
-              activities: {
-                where: { activity: { universityId: university.id, isPublic: true } },
-              },
-            },
-          },
+          _count: { select: { activities: { where: { activity: mappedActivity } } } },
         },
         orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { position: 'asc' }, { name: 'asc' }],
       })
@@ -267,7 +268,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getPublicActivity',
         summary: 'Detalhe público de uma atividade',
         description:
-          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsável (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
+          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
         params: activityParamsSchema,
         response: {
           200: z.object({
@@ -304,7 +305,10 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           endDate: true,
           createdAt: true,
           updatedAt: true,
-          responsible: { select: { name: true, jobTitle: true, avatarUrl: true } },
+          responsibles: {
+            orderBy: { user: { name: 'asc' } },
+            include: { user: { select: { name: true, jobTitle: true, avatarUrl: true } } },
+          },
           categories: { include: { category: { select: publicCategorySelect } } },
           metrics: {
             orderBy: [{ position: 'asc' }],

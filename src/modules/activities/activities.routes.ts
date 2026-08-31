@@ -20,7 +20,6 @@ import {
 import {
   collection,
   errorResponses,
-  noContentSchema,
   paginated,
   tenantErrors,
   tenantResourceErrors,
@@ -37,7 +36,7 @@ import {
 import {
   activityInclude,
   assertCategoriesAvailable,
-  assertResponsibleBelongs,
+  assertResponsiblesBelong,
   resolveMetricsInput,
   serializeActivity,
 } from './activities.service.js'
@@ -303,10 +302,10 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const universityId = request.tenantId()
-      const { categoryIds, metrics, ...data } = request.body
+      const { categoryIds, metrics, responsibleIds, ...data } = request.body
 
       await assertCategoriesAvailable(universityId, categoryIds)
-      await assertResponsibleBelongs(universityId, data.responsibleId)
+      await assertResponsiblesBelong(universityId, responsibleIds)
 
       const slug = await buildUniqueSlug(data.title, async (candidate) => {
         const found = await prisma.activity.findFirst({ where: { universityId, slug: candidate } })
@@ -322,6 +321,9 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
           universityId,
           createdById: request.auth!.userId,
           categories: { create: categoryIds.map((categoryId) => ({ categoryId })) },
+          ...(responsibleIds.length
+            ? { responsibles: { create: responsibleIds.map((userId) => ({ userId })) } }
+            : {}),
           ...(metricsData.length ? { metrics: { create: metricsData } } : {}),
         },
         include: activityInclude,
@@ -347,7 +349,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateActivity',
         summary: 'Atualiza uma atividade',
         description:
-          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
+          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.',
         params: idParamsSchema,
         body: updateActivitySchema,
         security: [{ bearerAuth: [] }],
@@ -367,10 +369,10 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       if (!current) throw new NotFoundError('Activity')
 
-      const { categoryIds, ...data } = request.body
+      const { categoryIds, responsibleIds, ...data } = request.body
 
       if (categoryIds) await assertCategoriesAvailable(universityId, categoryIds)
-      await assertResponsibleBelongs(universityId, data.responsibleId)
+      await assertResponsiblesBelong(universityId, responsibleIds)
 
       const activity = await prisma.activity.update({
         where: { id: current.id },
@@ -381,6 +383,14 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
                 categories: {
                   deleteMany: {},
                   create: categoryIds.map((categoryId) => ({ categoryId })),
+                },
+              }
+            : {}),
+          ...(responsibleIds
+            ? {
+                responsibles: {
+                  deleteMany: {},
+                  create: responsibleIds.map((userId) => ({ userId })),
                 },
               }
             : {}),
@@ -442,47 +452,6 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       })
 
       return serializeActivity(activity)
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN'),
-      schema: {
-        tags: ['activities'],
-        operationId: 'deleteActivity',
-        summary: 'Remove uma atividade',
-        description:
-          'Apaga em cascata as medições e todos os registros da atividade. Publica activity.deleted no WebSocket. Requer UNIVERSITY_ADMIN.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true },
-      })
-
-      if (!current) throw new NotFoundError('Activity')
-
-      await prisma.activity.delete({ where: { id: current.id } })
-
-      publish({
-        event: 'activity.deleted',
-        universityId,
-        activityId: current.id,
-        payload: { id: current.id },
-      })
-
-      return reply.status(204).send(null)
     },
   )
 

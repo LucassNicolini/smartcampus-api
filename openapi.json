@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Smart Campus API",
-    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `SUPER_ADMIN` | Criar/remover universidades e atuar em qualquer tenant |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `EDITOR` | Criar atividades, medições e registros |\n| `VIEWER` | Somente leitura |\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3333/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
+    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `EDITOR` | Criar atividades, medições e registros |\n| `VIEWER` | Somente leitura |\n| `SUPER_ADMIN` | Criar/remover universidades e atuar em qualquer tenant |\n\nO seed cria apenas os três primeiros perfis, um usuário de cada, para a universidade que ele\nmesmo cadastra. O `SUPER_ADMIN` continua existindo no sistema para operar múltiplas\nuniversidades, mas nenhum usuário desse tipo é criado automaticamente: novas universidades saem\nde um novo `npm run db:seed` (com outras variáveis `SEED_*`) ou de um `SUPER_ADMIN`\ncadastrado manualmente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3333/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
     "version": "0.1.0",
     "contact": {
       "name": "Smart Campus",
@@ -314,6 +314,11 @@
             "type": "string",
             "description": "JWT usado no header Authorization: Bearer <token>"
           },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Momento em que o token expira: a meia-noite seguinte no fuso da universidade"
+          },
           "user": {
             "type": "object",
             "properties": {
@@ -380,6 +385,10 @@
               "logoUrl": {
                 "type": "string",
                 "nullable": true
+              },
+              "timezone": {
+                "type": "string",
+                "description": "Fuso usado para calcular a expiração do token"
               }
             },
             "required": [
@@ -387,15 +396,17 @@
               "slug",
               "name",
               "primaryColor",
-              "logoUrl"
+              "logoUrl",
+              "timezone"
             ],
             "additionalProperties": false,
             "nullable": true,
-            "description": "Universidade da sessão, nula para o super administrador"
+            "description": "Universidade da sessão"
           }
         },
         "required": [
           "token",
+          "expiresAt",
           "user",
           "university"
         ],
@@ -1523,11 +1534,6 @@
           "isPublic": {
             "type": "boolean"
           },
-          "responsibleId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "createdById": {
             "type": "string",
             "format": "uuid",
@@ -1555,32 +1561,40 @@
               "$ref": "#/components/schemas/ActivityMetricWithCount"
             }
           },
-          "responsible": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
+          "responsibles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "jobTitle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "avatarUrl": {
+                  "type": "string",
+                  "nullable": true
+                }
               },
-              "name": {
-                "type": "string"
-              },
-              "email": {
-                "type": "string"
-              },
-              "avatarUrl": {
-                "type": "string",
-                "nullable": true
-              }
+              "required": [
+                "id",
+                "name",
+                "email",
+                "jobTitle",
+                "avatarUrl"
+              ],
+              "additionalProperties": false
             },
-            "required": [
-              "id",
-              "name",
-              "email",
-              "avatarUrl"
-            ],
-            "additionalProperties": false,
-            "nullable": true
+            "description": "Usuários responsáveis pela atividade"
           },
           "university": {
             "type": "object",
@@ -1637,18 +1651,17 @@
           "startDate",
           "endDate",
           "isPublic",
-          "responsibleId",
           "createdById",
           "createdAt",
           "updatedAt",
           "categories",
           "metrics",
-          "responsible",
+          "responsibles",
           "university",
           "_count"
         ],
         "additionalProperties": false,
-        "description": "Atividade com categorias, medições e responsável"
+        "description": "Atividade com categorias, medições e responsáveis"
       },
       "ActivitySummary": {
         "type": "object",
@@ -1724,11 +1737,6 @@
           "isPublic": {
             "type": "boolean"
           },
-          "responsibleId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
           "createdById": {
             "type": "string",
             "format": "uuid",
@@ -1779,7 +1787,6 @@
           "startDate",
           "endDate",
           "isPublic",
-          "responsibleId",
           "createdById",
           "createdAt",
           "updatedAt",
@@ -3056,28 +3063,30 @@
             "format": "date-time",
             "description": "Data e hora em ISO 8601"
           },
-          "responsible": {
-            "type": "object",
-            "properties": {
-              "name": {
-                "type": "string"
+          "responsibles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "jobTitle": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "avatarUrl": {
+                  "type": "string",
+                  "nullable": true
+                }
               },
-              "jobTitle": {
-                "type": "string",
-                "nullable": true
-              },
-              "avatarUrl": {
-                "type": "string",
-                "nullable": true
-              }
-            },
-            "required": [
-              "name",
-              "jobTitle",
-              "avatarUrl"
-            ],
-            "additionalProperties": false,
-            "nullable": true
+              "required": [
+                "name",
+                "jobTitle",
+                "avatarUrl"
+              ],
+              "additionalProperties": false
+            }
           },
           "categories": {
             "type": "array",
@@ -3191,7 +3200,7 @@
           "endDate",
           "createdAt",
           "updatedAt",
-          "responsible",
+          "responsibles",
           "categories",
           "metrics",
           "_count"
@@ -3513,7 +3522,7 @@
         "tags": [
           "auth"
         ],
-        "description": "Valida as credenciais, atualiza a data do último acesso e devolve o JWT usado nas rotas protegidas, junto com o usuário e a universidade da sessão. Limite de 10 tentativas por minuto.",
+        "description": "Valida as credenciais, atualiza a data do último acesso e devolve o JWT usado nas rotas protegidas, junto com o usuário e a universidade da sessão. O token expira à meia-noite do dia em que foi criado, no fuso da universidade. Limite de 10 tentativas por minuto.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3829,7 +3838,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve os 17 ODS e as categorias próprias da universidade, cada uma com o total de atividades públicas dela. É a lista usada na barra de filtros do mapa: nenhuma selecionada mostra todas as atividades.",
+        "description": "Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT).",
         "parameters": [
           {
             "schema": {
@@ -4002,7 +4011,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsável (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
+        "description": "Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
         "parameters": [
           {
             "schema": {
@@ -4635,7 +4644,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Atualiza dados institucionais e identidade visual. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
+        "description": "Atualiza os dados institucionais, o logo, as cores e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5226,86 +5235,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteUniversity",
-        "summary": "Remove uma universidade",
-        "tags": [
-          "universities"
-        ],
-        "description": "Exclusivo do SUPER_ADMIN. Apaga em cascata usuários, categorias próprias, atividades, medições, registros e tokens da universidade.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/users/": {
@@ -5793,86 +5722,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteUser",
-        "summary": "Remove um usuário da universidade atual",
-        "tags": [
-          "users"
-        ],
-        "description": "Não é permitido remover o próprio usuário. As atividades sob responsabilidade dele ficam sem responsável, sem serem apagadas. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/categories/": {
@@ -6306,86 +6155,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteCategory",
-        "summary": "Remove uma categoria própria da universidade",
-        "tags": [
-          "categories"
-        ],
-        "description": "As categorias padrão dos ODS não podem ser removidas. Ao apagar uma categoria própria, ela é desvinculada das atividades sem apagá-las. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/activities/": {
@@ -6657,10 +6426,15 @@
                     "type": "boolean",
                     "default": true
                   },
-                  "responsibleId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
+                  "responsibleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 20,
+                    "default": [],
+                    "description": "Usuários responsáveis pela atividade. Enviar a lista substitui os responsáveis atuais."
                   },
                   "categoryIds": {
                     "type": "array",
@@ -6775,7 +6549,7 @@
         ],
         "responses": {
           "201": {
-            "description": "Atividade com categorias, medições e responsável",
+            "description": "Atividade com categorias, medições e responsáveis",
             "content": {
               "application/json": {
                 "schema": {
@@ -6973,7 +6747,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsável",
+            "description": "Atividade com categorias, medições e responsáveis",
             "content": {
               "application/json": {
                 "schema": {
@@ -7051,7 +6825,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsável",
+            "description": "Atividade com categorias, medições e responsáveis",
             "content": {
               "application/json": {
                 "schema": {
@@ -7108,7 +6882,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7185,10 +6959,15 @@
                     "type": "boolean",
                     "default": true
                   },
-                  "responsibleId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
+                  "responsibleIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 20,
+                    "default": [],
+                    "description": "Usuários responsáveis pela atividade. Enviar a lista substitui os responsáveis atuais."
                   },
                   "categoryIds": {
                     "type": "array",
@@ -7222,7 +7001,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsável",
+            "description": "Atividade com categorias, medições e responsáveis",
             "content": {
               "application/json": {
                 "schema": {
@@ -7267,86 +7046,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteActivity",
-        "summary": "Remove uma atividade",
-        "tags": [
-          "activities"
-        ],
-        "description": "Apaga em cascata as medições e todos os registros da atividade. Publica activity.deleted no WebSocket. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
                 }
               }
             }
@@ -7533,7 +7232,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsável",
+            "description": "Atividade com categorias, medições e responsáveis",
             "content": {
               "application/json": {
                 "schema": {
@@ -8092,86 +7791,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteMetricTemplate",
-        "summary": "Remove um tipo de medição do catálogo",
-        "tags": [
-          "metrics"
-        ],
-        "description": "As medições das atividades que usavam o tipo continuam funcionando, apenas ficam sem a referência ao catálogo. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/metrics/activity/{activityId}": {
@@ -8595,86 +8214,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteActivityMetric",
-        "summary": "Remove uma medição da atividade",
-        "tags": [
-          "metrics"
-        ],
-        "description": "Apaga também todos os registros já recebidos nessa medição. Publica metric.deleted no WebSocket. Requer UNIVERSITY_ADMIN ou EDITOR.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
                 }
               }
             }
@@ -9173,86 +8712,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteRecord",
-        "summary": "Remove um registro",
-        "tags": [
-          "records"
-        ],
-        "description": "Publica record.deleted no WebSocket para que os dashboards recalculem. Requer UNIVERSITY_ADMIN ou EDITOR.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/api/v1/ingest/records": {
@@ -9574,7 +9033,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo`, `category-icon` ou `activity-cover`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN ou EDITOR.",
+        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo`, `university-login-image`, `university-favicon`, `category-icon` ou `activity-cover`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN ou EDITOR.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10057,88 +9516,6 @@
           }
         }
       }
-    },
-    "/api/v1/ingest-tokens/{id}": {
-      "delete": {
-        "operationId": "deleteIngestToken",
-        "summary": "Exclui um token de dispositivo",
-        "tags": [
-          "ingest-tokens"
-        ],
-        "description": "Remove o token definitivamente. Os registros já enviados por ele continuam gravados. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sem conteúdo",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "enum": [
-                    "null"
-                  ],
-                  "nullable": true,
-                  "description": "Sem conteúdo"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "servers": [
@@ -10162,7 +9539,7 @@
     },
     {
       "name": "universities",
-      "description": "Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com identidade visual e imagem do mapa do campus."
+      "description": "Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com o próprio logo e a imagem do mapa do campus."
     },
     {
       "name": "users",

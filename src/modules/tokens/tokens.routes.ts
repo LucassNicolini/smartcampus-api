@@ -8,12 +8,7 @@ import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { idParamsSchema } from '../../schemas/common.js'
 import { ingestTokenCreatedSchema, ingestTokenSchema } from '../../schemas/entities.js'
-import {
-  collection,
-  errorResponses,
-  noContentSchema,
-  tenantErrors,
-} from '../../schemas/responses.js'
+import { collection, errorResponses, tenantErrors } from '../../schemas/responses.js'
 
 const createTokenSchema = z.object({
   name: z.string().min(3).max(120),
@@ -164,40 +159,6 @@ export async function tokensRoutes(app: FastifyInstance): Promise<void> {
         data: { revokedAt: new Date() },
         select: { id: true, revokedAt: true },
       })
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN'),
-      schema: {
-        tags: ['ingest-tokens'],
-        operationId: 'deleteIngestToken',
-        summary: 'Exclui um token de dispositivo',
-        description:
-          'Remove o token definitivamente. Os registros já enviados por ele continuam gravados. Requer UNIVERSITY_ADMIN.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.ingestToken.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true },
-      })
-
-      if (!current) throw new NotFoundError('Device token')
-
-      await prisma.ingestToken.delete({ where: { id: current.id } })
-
-      return reply.status(204).send(null)
     },
   )
 }

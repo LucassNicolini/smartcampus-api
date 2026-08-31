@@ -10,7 +10,6 @@ import { categorySchema } from '../../schemas/entities.js'
 import {
   collection,
   errorResponses,
-  noContentSchema,
   tenantErrors,
   tenantResourceErrors,
 } from '../../schemas/responses.js'
@@ -212,45 +211,6 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
       publish({ event: 'category.changed', universityId, payload: { id: category.id } })
 
       return category
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN'),
-      schema: {
-        tags: ['categories'],
-        operationId: 'deleteCategory',
-        summary: 'Remove uma categoria própria da universidade',
-        description:
-          'As categorias padrão dos ODS não podem ser removidas. Ao apagar uma categoria própria, ela é desvinculada das atividades sem apagá-las. Requer UNIVERSITY_ADMIN.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.category.findUnique({
-        where: { id: request.params.id },
-        select: { id: true, universityId: true, isSystem: true },
-      })
-
-      if (!current) throw new NotFoundError('Category')
-      if (current.isSystem || current.universityId !== universityId) {
-        throw new ForbiddenError('Default SDG categories cannot be deleted')
-      }
-
-      await prisma.category.delete({ where: { id: current.id } })
-
-      publish({ event: 'category.changed', universityId, payload: { id: current.id } })
-
-      return reply.status(204).send(null)
     },
   )
 }

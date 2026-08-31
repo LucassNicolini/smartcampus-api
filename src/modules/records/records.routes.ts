@@ -10,13 +10,7 @@ import {
   activityRecordListItemSchema,
   activityRecordSchema,
 } from '../../schemas/entities.js'
-import {
-  collection,
-  errorResponses,
-  noContentSchema,
-  paginated,
-  tenantErrors,
-} from '../../schemas/responses.js'
+import { collection, errorResponses, paginated, tenantErrors } from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 import { createActivityRecords, findActivityForScope } from './records.service.js'
 
@@ -238,47 +232,6 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       return record
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'EDITOR'),
-      schema: {
-        tags: ['records'],
-        operationId: 'deleteRecord',
-        summary: 'Remove um registro',
-        description:
-          'Publica record.deleted no WebSocket para que os dashboards recalculem. Requer UNIVERSITY_ADMIN ou EDITOR.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const current = await prisma.activityRecord.findFirst({
-        where: { id: request.params.id, activity: { universityId } },
-        select: { id: true, activityId: true },
-      })
-
-      if (!current) throw new NotFoundError('Record')
-
-      await prisma.activityRecord.delete({ where: { id: current.id } })
-
-      publish({
-        event: 'record.deleted',
-        universityId,
-        activityId: current.activityId,
-        payload: { id: current.id, activityId: current.activityId },
-      })
-
-      return reply.status(204).send(null)
     },
   )
 }

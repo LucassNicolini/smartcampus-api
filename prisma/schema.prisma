@@ -99,10 +99,10 @@ model User {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  university        University?      @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  responsibleFor    Activity[]       @relation("ActivityResponsible")
-  createdActivities Activity[]       @relation("ActivityCreatedBy")
-  createdRecords    ActivityRecord[] @relation("RecordCreatedBy")
+  university        University?           @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  responsibleFor    ActivityResponsible[]
+  createdActivities Activity[]            @relation("ActivityCreatedBy")
+  createdRecords    ActivityRecord[]      @relation("RecordCreatedBy")
 
   @@unique([universityId, slug])
   @@index([universityId])
@@ -147,15 +147,14 @@ model Activity {
   startDate     DateTime?
   endDate       DateTime?
   isPublic      Boolean        @default(true)
-  responsibleId String?        @db.Uuid
   createdById   String?        @db.Uuid
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
-  university   University         @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  responsible  User?              @relation("ActivityResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
-  createdBy    User?              @relation("ActivityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  university   University            @relation(fields: [universityId], references: [id], onDelete: Cascade)
+  createdBy    User?                 @relation("ActivityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   categories   ActivityCategory[]
+  responsibles ActivityResponsible[]
   metrics      ActivityMetric[]
   records      ActivityRecord[]
   ingestTokens IngestToken[]
@@ -163,6 +162,17 @@ model Activity {
   @@unique([universityId, slug])
   @@index([universityId, status])
   @@index([universityId, kind])
+}
+
+model ActivityResponsible {
+  activityId String @db.Uuid
+  userId     String @db.Uuid
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([activityId, userId])
+  @@index([userId])
 }
 
 model ActivityCategory {
@@ -216,8 +226,8 @@ model ActivityMetric {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  activity Activity        @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  template MetricTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  activity Activity         @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  template MetricTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
   records  ActivityRecord[]
 
   @@unique([activityId, key])

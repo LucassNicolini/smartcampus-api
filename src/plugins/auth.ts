@@ -14,6 +14,8 @@ export type AuthTokenPayload = {
   role: UserRole
   universityId: string | null
   universitySlug: string | null
+  exp?: number
+  iat?: number
 }
 
 export type AuthContext = {
@@ -51,10 +53,7 @@ declare module '@fastify/jwt' {
 }
 
 export const authPlugin = fp(async (app: FastifyInstance) => {
-  await app.register(fastifyJwt, {
-    secret: env.JWT_SECRET,
-    sign: { expiresIn: env.JWT_EXPIRES_IN },
-  })
+  await app.register(fastifyJwt, { secret: env.JWT_SECRET })
 
   app.decorateRequest('auth', null)
   app.decorateRequest('ingest', null)

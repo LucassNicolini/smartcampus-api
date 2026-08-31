@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
@@ -8,7 +9,6 @@ import { buildUniqueSlug } from '../../lib/slug.js'
 import { universitySchema, universityWithCountsSchema } from '../../schemas/entities.js'
 import {
   errorResponses,
-  noContentSchema,
   paginated,
   tenantErrors,
   tenantResourceErrors,
@@ -71,6 +71,10 @@ const mapSchema = z.object({
   mapDescription: z.string().max(500).optional(),
 })
 
+const universityWithCountsInclude = {
+  _count: { select: { activities: true, users: true, categories: true } },
+} satisfies Prisma.UniversityInclude
+
 async function seedMetricTemplates(universityId: string): Promise<void> {
   await prisma.metricTemplate.createMany({
     data: defaultMetricTemplates.map((template) => ({ ...template, universityId })),
@@ -125,7 +129,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
           where,
           orderBy: { name: 'asc' },
           ...skipTake(pagination),
-          include: { _count: { select: { activities: true, users: true, categories: true } } },
+          include: universityWithCountsInclude,
         }),
         prisma.university.count({ where }),
       ])
@@ -155,7 +159,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
 
       const university = await prisma.university.findUnique({
         where: { id: universityId },
-        include: { _count: { select: { activities: true, users: true, categories: true } } },
+        include: universityWithCountsInclude,
       })
 
       if (!university) throw new NotFoundError('University')
@@ -194,23 +198,21 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         return Boolean(found)
       })
 
-      const university = await prisma.university.create({
-        data: { ...data, slug: uniqueSlug },
-      })
+      const created = await prisma.university.create({ data: { ...data, slug: uniqueSlug } })
 
-      await seedMetricTemplates(university.id)
+      await seedMetricTemplates(created.id)
 
       if (admin) {
         const adminSlug = await buildUniqueSlug(admin.name, async (candidate) => {
           const found = await prisma.user.findFirst({
-            where: { universityId: university.id, slug: candidate },
+            where: { universityId: created.id, slug: candidate },
           })
           return Boolean(found)
         })
 
         await prisma.user.create({
           data: {
-            universityId: university.id,
+            universityId: created.id,
             slug: adminSlug,
             name: admin.name,
             email: admin.email.toLowerCase(),
@@ -220,6 +222,10 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
           },
         })
       }
+
+      const university = await prisma.university.findUniqueOrThrow({
+        where: { id: created.id },
+      })
 
       return reply.status(201).send(university)
     },
@@ -234,7 +240,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateCurrentUniversity',
         summary: 'Atualiza a universidade da sessão',
         description:
-          'Atualiza dados institucionais e identidade visual. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
+          'Atualiza os dados institucionais, o logo, as cores e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
         body: updateUniversitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -336,7 +342,9 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     async (request) => {
-      const university = await prisma.university.findUnique({ where: { id: request.params.id } })
+      const university = await prisma.university.findUnique({
+        where: { id: request.params.id },
+      })
 
       if (!university) throw new NotFoundError('University')
       request.assertUniversity(university.id)
@@ -379,34 +387,6 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       })
 
       return university
-    },
-  )
-
-  typed.delete(
-    '/:id',
-    {
-      schema: {
-        tags: ['universities'],
-        operationId: 'deleteUniversity',
-        summary: 'Remove uma universidade',
-        description:
-          'Exclusivo do SUPER_ADMIN. Apaga em cascata usuários, categorias próprias, atividades, medições, registros e tokens da universidade.',
-        params: idParamsSchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          204: noContentSchema,
-          ...errorResponses(401, 403, 404, 429),
-        },
-      },
-    },
-    async (request, reply) => {
-      if (request.auth!.role !== 'SUPER_ADMIN') {
-        throw new ForbiddenError('Only a super administrator can delete universities')
-      }
-
-      await prisma.university.delete({ where: { id: request.params.id } })
-
-      return reply.status(204).send(null)
     },
   )
 }

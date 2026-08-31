@@ -201,7 +201,6 @@ const activityBaseSchema = z.object({
   startDate: nullableDateTime,
   endDate: nullableDateTime,
   isPublic: z.boolean(),
-  responsibleId: z.string().uuid().nullable(),
   createdById: z.string().uuid().nullable(),
   createdAt: dateTime,
   updatedAt: dateTime,
@@ -211,14 +210,17 @@ export const activityDetailSchema = activityBaseSchema
   .extend({
     categories: z.array(categoryChipSchema),
     metrics: z.array(activityMetricWithCountSchema),
-    responsible: z
-      .object({
-        id: z.string().uuid(),
-        name: z.string(),
-        email: z.string(),
-        avatarUrl: z.string().nullable(),
-      })
-      .nullable(),
+    responsibles: z
+      .array(
+        z.object({
+          id: z.string().uuid(),
+          name: z.string(),
+          email: z.string(),
+          jobTitle: z.string().nullable(),
+          avatarUrl: z.string().nullable(),
+        }),
+      )
+      .describe('Usuários responsáveis pela atividade'),
     university: z.object({
       id: z.string().uuid(),
       slug: z.string(),
@@ -227,7 +229,7 @@ export const activityDetailSchema = activityBaseSchema
     }),
     _count: z.object({ records: z.number().int() }),
   })
-  .describe('Atividade com categorias, medições e responsável')
+  .describe('Atividade com categorias, medições e responsáveis')
 
 export const activitySummarySchema = activityBaseSchema
   .extend({
@@ -487,13 +489,13 @@ export const publicActivityDetailSchema = z
     endDate: nullableDateTime,
     createdAt: dateTime,
     updatedAt: dateTime,
-    responsible: z
-      .object({
+    responsibles: z.array(
+      z.object({
         name: z.string(),
         jobTitle: z.string().nullable(),
         avatarUrl: z.string().nullable(),
-      })
-      .nullable(),
+      }),
+    ),
     categories: z.array(categoryChipSchema),
     metrics: z.array(
       z.object({
@@ -551,13 +553,17 @@ export const sessionUniversitySchema = z
     name: z.string(),
     primaryColor: z.string(),
     logoUrl: z.string().nullable(),
+    timezone: z.string().describe('Fuso usado para calcular a expiração do token'),
   })
   .nullable()
-  .describe('Universidade da sessão, nula para o super administrador')
+  .describe('Universidade da sessão')
 
 export const loginResponseSchema = z
   .object({
     token: z.string().describe('JWT usado no header Authorization: Bearer <token>'),
+    expiresAt: dateTime.describe(
+      'Momento em que o token expira: a meia-noite seguinte no fuso da universidade',
+    ),
     user: sessionUserSchema,
     university: sessionUniversitySchema,
   })

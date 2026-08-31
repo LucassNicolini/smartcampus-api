@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
+import { env } from '../../env.js'
 import { UnauthorizedError } from '../../lib/errors.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
+import { sessionExpiration } from '../../lib/session-expiration.js'
 import { loginResponseSchema, profileResponseSchema } from '../../schemas/entities.js'
 import { errorResponses } from '../../schemas/responses.js'
 
@@ -29,7 +31,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'login',
         summary: 'Autentica por e-mail e senha',
         description:
-          'Valida as credenciais, atualiza a data do último acesso e devolve o JWT usado nas rotas protegidas, junto com o usuário e a universidade da sessão. Limite de 10 tentativas por minuto.',
+          'Valida as credenciais, atualiza a data do último acesso e devolve o JWT usado nas rotas protegidas, junto com o usuário e a universidade da sessão. O token expira à meia-noite do dia em que foi criado, no fuso da universidade. Limite de 10 tentativas por minuto.',
         body: loginBodySchema,
         response: {
           200: loginResponseSchema,
@@ -44,7 +46,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         where: { email: email.toLowerCase() },
         include: {
           university: {
-            select: { id: true, slug: true, name: true, primaryColor: true, logoUrl: true },
+            select: {
+              id: true,
+              slug: true,
+              name: true,
+              primaryColor: true,
+              logoUrl: true,
+              timezone: true,
+            },
           },
         },
       })
@@ -56,6 +65,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
       await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
 
+      const { expiresAt } = sessionExpiration(user.university?.timezone ?? env.DEFAULT_TIMEZONE)
+
       const token = app.jwt.sign({
         sub: user.id,
         email: user.email,
@@ -63,10 +74,12 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         role: user.role,
         universityId: user.universityId,
         universitySlug: user.university?.slug ?? null,
+        exp: Math.floor(expiresAt.getTime() / 1000),
       })
 
       return {
         token,
+        expiresAt,
         user: {
           id: user.id,
           slug: user.slug,

@@ -8,7 +8,7 @@ export const openApiTags = [
   {
     name: 'universities',
     description:
-      'Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com identidade visual e imagem do mapa do campus.',
+      'Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com o próprio logo e a imagem do mapa do campus.',
   },
   { name: 'users', description: 'Equipe com acesso ao Smart Campus da universidade' },
   {
@@ -46,9 +46,13 @@ API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em camp
 
 ## Autenticação
 
-1. \`POST /api/v1/auth/login\` com e-mail e senha devolve um JWT.
+1. \`POST /api/v1/auth/login\` com e-mail e senha devolve um JWT e o campo \`expiresAt\`.
 2. Envie o token em todas as rotas protegidas: \`Authorization: Bearer <token>\`.
 3. No Swagger UI use o botão **Authorize** e informe apenas o token.
+
+O token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário
+(\`University.timezone\`, ou \`DEFAULT_TIMEZONE\` quando o usuário não tem universidade). Depois
+disso as rotas protegidas devolvem \`401\` e é preciso entrar novamente.
 
 Dispositivos IoT não usam JWT: eles enviam o token de ingestão no header \`x-api-key\`
 (formato \`sc_<prefixo>_<segredo>\`), criado em \`POST /api/v1/ingest-tokens\`.
@@ -63,10 +67,16 @@ gravação é filtrada por ela, inclusive nas sub-rotas de medições e registro
 
 | Perfil | Pode |
 | --- | --- |
-| \`SUPER_ADMIN\` | Criar/remover universidades e atuar em qualquer tenant |
 | \`UNIVERSITY_ADMIN\` | Configurar a universidade, usuários, categorias, atividades e tokens |
 | \`EDITOR\` | Criar atividades, medições e registros |
 | \`VIEWER\` | Somente leitura |
+| \`SUPER_ADMIN\` | Criar/remover universidades e atuar em qualquer tenant |
+
+O seed cria apenas os três primeiros perfis, um usuário de cada, para a universidade que ele
+mesmo cadastra. O \`SUPER_ADMIN\` continua existindo no sistema para operar múltiplas
+universidades, mas nenhum usuário desse tipo é criado automaticamente: novas universidades saem
+de um novo \`npm run db:seed\` (com outras variáveis \`SEED_*\`) ou de um \`SUPER_ADMIN\`
+cadastrado manualmente.
 
 ## Rate limit
 

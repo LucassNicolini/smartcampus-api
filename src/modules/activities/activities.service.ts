@@ -27,7 +27,12 @@ export const activityInclude = {
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
     include: { _count: { select: { records: true } } },
   },
-  responsible: { select: { id: true, name: true, email: true, avatarUrl: true } },
+  responsibles: {
+    orderBy: { user: { name: 'asc' } },
+    include: {
+      user: { select: { id: true, name: true, email: true, jobTitle: true, avatarUrl: true } },
+    },
+  },
   university: { select: { id: true, slug: true, name: true, mapImageUrl: true } },
   _count: { select: { records: true } },
 } satisfies Prisma.ActivityInclude
@@ -51,16 +56,18 @@ export async function assertCategoriesAvailable(
   }
 }
 
-export async function assertResponsibleBelongs(
+export async function assertResponsiblesBelong(
   universityId: string,
-  responsibleId?: string | null,
+  responsibleIds?: string[] | null,
 ): Promise<void> {
-  if (!responsibleId) return
+  if (!responsibleIds || responsibleIds.length === 0) return
 
-  const found = await prisma.user.count({ where: { id: responsibleId, universityId } })
+  const unique = Array.from(new Set(responsibleIds))
 
-  if (found === 0) {
-    throw new UnprocessableError('The responsible user does not belong to this university')
+  const found = await prisma.user.count({ where: { id: { in: unique }, universityId } })
+
+  if (found !== unique.length) {
+    throw new UnprocessableError('One or more responsible users do not belong to this university')
   }
 }
 
@@ -118,13 +125,24 @@ export async function resolveMetricsInput(
   })
 }
 
-export function serializeActivity<T extends { categories: { category: unknown }[] }>(
+type SerializableActivity = {
+  categories: { category: unknown }[]
+  responsibles?: { user: unknown }[]
+}
+
+export function serializeActivity<T extends SerializableActivity>(
   activity: T,
-): Omit<T, 'categories'> & { categories: T['categories'][number]['category'][] } {
-  const { categories, ...rest } = activity
+): Omit<T, 'categories' | 'responsibles'> & {
+  categories: T['categories'][number]['category'][]
+  responsibles: NonNullable<T['responsibles']>[number]['user'][]
+} {
+  const { categories, responsibles, ...rest } = activity
 
   return {
     ...rest,
     categories: categories.map((item) => item.category),
+    responsibles: (responsibles ?? []).map((item) => item.user) as NonNullable<
+      T['responsibles']
+    >[number]['user'][],
   }
 }

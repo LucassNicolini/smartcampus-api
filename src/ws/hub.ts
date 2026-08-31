@@ -3,13 +3,10 @@ import type { WebSocket } from 'ws'
 export type RealtimeEvent =
   | 'record.created'
   | 'record.updated'
-  | 'record.deleted'
   | 'activity.created'
   | 'activity.updated'
-  | 'activity.deleted'
   | 'metric.created'
   | 'metric.updated'
-  | 'metric.deleted'
   | 'category.changed'
   | 'university.updated'
 

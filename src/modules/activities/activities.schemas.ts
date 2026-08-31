@@ -40,7 +40,13 @@ export const createActivitySchema = z.object({
   startDate: z.coerce.date().optional().nullable(),
   endDate: z.coerce.date().optional().nullable(),
   isPublic: z.boolean().default(true),
-  responsibleId: z.string().uuid().optional().nullable(),
+  responsibleIds: z
+    .array(z.string().uuid())
+    .max(20)
+    .default([])
+    .describe(
+      'Usuários responsáveis pela atividade. Enviar a lista substitui os responsáveis atuais.',
+    ),
   categoryIds: z.array(z.string().uuid()).min(1, 'Select at least one category'),
   metrics: z.array(activityMetricInputSchema).default([]),
 })

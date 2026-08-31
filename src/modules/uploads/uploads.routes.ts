@@ -60,7 +60,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
         summary: 'Gera uma URL pré-assinada para enviar uma imagem ao bucket R2',
         description: `O arquivo vai direto do navegador para o bucket, sem passar pela API:
 
-1. Chame esta rota com o destino (\`university-map\`, \`university-logo\`, \`category-icon\` ou \`activity-cover\`), o nome do arquivo e o content-type.
+1. Chame esta rota com o destino (\`university-map\`, \`university-logo\`, \`university-login-image\`, \`university-favicon\`, \`category-icon\` ou \`activity-cover\`), o nome do arquivo e o content-type.
 2. Envie o arquivo com \`PUT\` para a \`uploadUrl\` devolvida, usando o mesmo content-type.
 3. Salve a \`publicUrl\` no cadastro correspondente (por exemplo em PUT /universities/current/map).
 

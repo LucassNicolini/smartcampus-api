@@ -6,16 +6,16 @@ Cada universidade é um tenant isolado: todo dado consultado ou gravado é filtr
 
 ## Stack
 
-| Camada         | Tecnologia                                                   |
-| -------------- | ------------------------------------------------------------ |
-| HTTP           | Fastify 5                                                    |
-| Validação      | Zod + `fastify-type-provider-zod` (valida body/params/query)  |
-| Banco          | PostgreSQL + Prisma ORM                                      |
-| Autenticação   | JWT (`@fastify/jwt`) + hash bcrypt                            |
-| Tempo real     | `@fastify/websocket` com canais por universidade e atividade  |
-| Rate limit     | `@fastify/rate-limit` global + limites específicos por rota   |
-| Documentação   | OpenAPI 3.1 (@fastify/swagger) em `/docs`, gerada dos schemas Zod |
-| Armazenamento  | Cloudflare R2 via URLs pré-assinadas (S3 API)                 |
+| Camada        | Tecnologia                                                        |
+| ------------- | ----------------------------------------------------------------- |
+| HTTP          | Fastify 5                                                         |
+| Validação     | Zod + `fastify-type-provider-zod` (valida body/params/query)      |
+| Banco         | PostgreSQL + Prisma ORM                                           |
+| Autenticação  | JWT (`@fastify/jwt`) expirando à meia-noite + hash bcrypt         |
+| Tempo real    | `@fastify/websocket` com canais por universidade e atividade      |
+| Rate limit    | `@fastify/rate-limit` global + limites específicos por rota       |
+| Documentação  | OpenAPI 3.1 (@fastify/swagger) em `/docs`, gerada dos schemas Zod |
+| Armazenamento | Cloudflare R2 via URLs pré-assinadas (S3 API)                     |
 
 ## Como rodar
 
@@ -34,29 +34,30 @@ A API sobe em `http://localhost:3333`, a documentação em `http://localhost:333
 
 ### Scripts
 
-| Script                 | Descrição                                     |
-| ---------------------- | --------------------------------------------- |
-| `npm run dev`          | Servidor com reload (`tsx watch`)             |
-| `npm run build`        | Compila para `dist`                           |
-| `npm start`            | Executa o build                               |
-| `npm run lint`         | ESLint (flat config) + Prettier               |
-| `npm run typecheck`    | `tsc --noEmit`                                |
-| `npm run prisma:migrate` | Cria/aplica migrations em desenvolvimento    |
-| `npm run db:seed`      | Popula ODS, universidades e dados de exemplo  |
-| `npm run db:reset`     | Recria o banco e roda o seed                  |
-| `npm run docs:export`  | Gera o `openapi.json` a partir das rotas      |
+| Script                   | Descrição                                      |
+| ------------------------ | ---------------------------------------------- |
+| `npm run dev`            | Servidor com reload (`tsx watch`)              |
+| `npm run build`          | Compila para `dist`                            |
+| `npm start`              | Executa o build                                |
+| `npm run lint`           | ESLint (flat config) + Prettier                |
+| `npm run typecheck`      | `tsc --noEmit`                                 |
+| `npm run prisma:migrate` | Cria/aplica migrations em desenvolvimento      |
+| `npm run db:seed`        | Cria as ODS, uma universidade e 3 usuários     |
+| `npm run db:seed:sql`    | Gera o `prisma/seed.sql` a partir do seed-data |
+| `npm run db:reset`       | Recria o banco e roda o seed                   |
+| `npm run docs:export`    | Gera o `openapi.json` a partir das rotas       |
 
 ## Documentação (OpenAPI)
 
 A documentação é gerada pelo **@fastify/swagger** direto dos schemas Zod das rotas: o que está na
 documentação é exatamente o que a API valida e serializa, sem arquivo paralelo para manter.
 
-| Endereço                             | Conteúdo                                  |
-| ------------------------------------ | ----------------------------------------- |
-| `http://localhost:3333/docs`         | Swagger UI                                |
-| `http://localhost:3333/docs/json`    | Especificação OpenAPI 3.1 em JSON         |
-| `http://localhost:3333/docs/yaml`    | Especificação OpenAPI 3.1 em YAML         |
-| `openapi.json`                       | Cópia versionada, gerada por `npm run docs:export` |
+| Endereço                          | Conteúdo                                           |
+| --------------------------------- | -------------------------------------------------- |
+| `http://localhost:3333/docs`      | Swagger UI                                         |
+| `http://localhost:3333/docs/json` | Especificação OpenAPI 3.1 em JSON                  |
+| `http://localhost:3333/docs/yaml` | Especificação OpenAPI 3.1 em YAML                  |
+| `openapi.json`                    | Cópia versionada, gerada por `npm run docs:export` |
 
 Todas as 62 operações (42 caminhos) trazem `operationId`, resumo, descrição, schema de cada
 parâmetro, do corpo e de **cada resposta**, incluindo os erros possíveis (401, 403, 404, 409, 413,
@@ -102,6 +103,7 @@ University 1─n Category (as 17 ODS ficam com universityId = null e isSystem = 
 University 1─n MetricTemplate        catálogo de tipos de medição da universidade
 University 1─n Activity
 Activity   n─n Category              via ActivityCategory
+Activity   n─n User                  responsáveis, via ActivityResponsible
 Activity   1─n ActivityMetric        configuração de quais medições a atividade aceita
 Activity   1─n ActivityRecord        cada valor recebido (IoT, manual ou importação)
 University 1─n IngestToken           chave usada pelos dispositivos IoT
@@ -114,6 +116,9 @@ Pontos importantes:
 - As 17 ODS são categorias de sistema, compartilhadas por todas as universidades e não editáveis. Cada universidade pode criar categorias próprias, sempre com uma imagem vetorial (`iconUrl`).
 - `ActivityMetric` é o que responde "com qual tipo de registro estou recebendo": define chave, unidade, tipo do valor (`NUMBER`, `INTEGER`, `BOOLEAN`, `TEXT`), agregação (`SUM`, `AVG`, `MIN`, `MAX`, `LAST`, `COUNT`) e o tipo de gráfico sugerido.
 - `ActivityRecord` grava o valor na coluna compatível com o tipo da medição e mantém `source` (`MANUAL`, `DEVICE`, `IMPORT`).
+- Uma atividade pode ter **vários responsáveis**: a tabela `ActivityResponsible` liga atividade e usuário. Nas rotas, `responsibleIds` (entrada) e `responsibles` (saída) substituem o antigo `responsibleId`.
+- `University` guarda apenas o `logoUrl` como identidade da instituição, além da imagem do mapa do campus.
+- **Nada é apagado pela API**: não existem rotas `DELETE` para universidades, usuários, categorias, atividades, medições, registros ou tokens. Para retirar algo de circulação use `isActive = false` (usuários e categorias), o `status` da atividade ou a revogação do token.
 
 ## Isolamento entre universidades
 
@@ -123,15 +128,47 @@ Pontos importantes:
 4. Toda query recebe `universityId` no `where`, inclusive nas buscas por slug e nas sub-rotas (`records`, `metrics`).
 5. Categorias visíveis = categorias da universidade + ODS de sistema.
 6. Rotas públicas resolvem a universidade pelo slug da URL e só devolvem atividades com `isPublic = true` e status diferente de `DRAFT`.
+7. O filtro de categorias do mapa público lista apenas as categorias que têm ao menos uma dessas atividades, com o total de cada uma: categoria sem atividade não aparece.
 
 ## Perfis de acesso
 
 | Papel              | Pode                                                                 |
 | ------------------ | -------------------------------------------------------------------- |
-| `SUPER_ADMIN`      | Criar/remover universidades e atuar em qualquer tenant               |
 | `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |
 | `EDITOR`           | Criar atividades, medições e registros                               |
 | `VIEWER`           | Somente leitura                                                      |
+| `SUPER_ADMIN`      | Criar universidades e atuar em qualquer tenant                       |
+
+O seed cria um usuário de cada um dos três primeiros perfis. O `SUPER_ADMIN` permanece disponível
+no sistema para operar várias universidades, mas não é criado automaticamente.
+
+## Nada é excluído
+
+A API não expõe nenhuma rota `DELETE` de dados: universidades, usuários, categorias, atividades,
+medições, registros e tokens não podem ser apagados. Em vez de excluir:
+
+| Para tirar de circulação | Use                                             |
+| ------------------------ | ----------------------------------------------- |
+| Usuário                  | `isActive = false` (o login passa a ser negado) |
+| Categoria própria        | `isActive = false`                              |
+| Atividade                | `status = PAUSED` ou `COMPLETED`, `isPublic`    |
+| Token de dispositivo     | `POST /ingest-tokens/:id/revoke`                |
+
+A única rota `DELETE` que restou é `DELETE /uploads`, que remove um arquivo do bucket R2 — não
+apaga registro nenhum do banco.
+
+## Expiração do token
+
+O login não usa um prazo fixo: o JWT é assinado com `exp` na **meia-noite seguinte no fuso da
+universidade** do usuário (`University.timezone`; `DEFAULT_TIMEZONE` quando o usuário não tem
+universidade). A resposta do login devolve `expiresAt` para o cliente saber a hora exata.
+
+- Entrando às 09:00 em `America/Sao_Paulo`, o token vale até 00:00 do dia seguinte (15 horas).
+- Entrando às 23:50, o token vale 10 minutos — é o comportamento pedido: o token morre na virada do dia.
+- Depois da expiração as rotas protegidas devolvem `401` e o front encerra a sessão automaticamente.
+
+O cálculo está em `src/lib/session-expiration.ts` e usa `Intl` para respeitar o horário de verão
+do fuso configurado.
 
 ## Rotas
 
@@ -139,72 +176,69 @@ Prefixo REST: `/api/v1`.
 
 ### Autenticação
 
-| Método | Rota                    | Descrição                            |
-| ------ | ----------------------- | ------------------------------------ |
+| Método | Rota                    | Descrição                             |
+| ------ | ----------------------- | ------------------------------------- |
 | POST   | `/auth/login`           | Login por e-mail e senha (10 req/min) |
-| GET    | `/auth/me`              | Perfil da sessão                     |
-| POST   | `/auth/change-password` | Troca de senha                       |
+| GET    | `/auth/me`              | Perfil da sessão                      |
+| POST   | `/auth/change-password` | Troca de senha                        |
 
 ### Universidades
 
-| Método | Rota                        | Descrição                                          |
-| ------ | --------------------------- | -------------------------------------------------- |
-| GET    | `/universities`             | Lista (super admin vê todas)                       |
+| Método | Rota                        | Descrição                                           |
+| ------ | --------------------------- | --------------------------------------------------- |
+| GET    | `/universities`             | Lista (super admin vê todas)                        |
 | POST   | `/universities`             | Cria universidade, admin inicial e tipos de medição |
-| GET    | `/universities/current`     | Universidade da sessão                             |
-| PATCH  | `/universities/current`     | Atualiza dados e identidade visual                 |
-| PUT    | `/universities/current/map` | Define a imagem do mapa do campus                  |
-| GET    | `/universities/slug/:slug`  | Busca por slug                                     |
-| GET    | `/universities/:id`         | Busca por id                                       |
-| PATCH  | `/universities/:id`         | Atualiza por id                                    |
-| DELETE | `/universities/:id`         | Remove (super admin)                               |
+| GET    | `/universities/current`     | Universidade da sessão                              |
+| PATCH  | `/universities/current`     | Atualiza dados institucionais, logo e mapa          |
+| PUT    | `/universities/current/map` | Define a imagem do mapa do campus                   |
+| GET    | `/universities/slug/:slug`  | Busca por slug                                      |
+| GET    | `/universities/:id`         | Busca por id                                        |
+| PATCH  | `/universities/:id`         | Atualiza por id                                     |
 
 ### Usuários, categorias e tipos de medição
 
-| Método            | Rota                                | Descrição                                     |
-| ----------------- | ----------------------------------- | --------------------------------------------- |
-| GET/POST          | `/users`                            | Lista e cria usuários do tenant               |
-| GET/PATCH/DELETE  | `/users/:id`                        | Detalhe, atualização e remoção                |
-| GET               | `/categories?scope=all\|system\|custom` | ODS padrão + categorias da universidade   |
-| POST              | `/categories`                       | Cria categoria com imagem vetorial            |
-| PATCH/DELETE      | `/categories/:id`                   | Somente categorias próprias                   |
-| GET/POST          | `/metrics/templates`                | Catálogo de tipos de medição                  |
-| POST              | `/metrics/templates/restore-defaults` | Recria os tipos padrão                      |
-| PATCH/DELETE      | `/metrics/templates/:id`            | Manutenção do catálogo                        |
-| GET/POST          | `/metrics/activity/:activityId`     | Medições configuradas em uma atividade        |
-| PATCH/DELETE      | `/metrics/:id`                      | Manutenção da medição da atividade            |
+| Método    | Rota                                    | Descrição                               |
+| --------- | --------------------------------------- | --------------------------------------- |
+| GET/POST  | `/users`                                | Lista e cria usuários do tenant         |
+| GET/PATCH | `/users/:id`                            | Detalhe e atualização                   |
+| GET       | `/categories?scope=all\|system\|custom` | ODS padrão + categorias da universidade |
+| POST      | `/categories`                           | Cria categoria com imagem vetorial      |
+| GET/PATCH | `/categories/:id`                       | Somente categorias próprias             |
+| GET/POST  | `/metrics/templates`                    | Catálogo de tipos de medição            |
+| POST      | `/metrics/templates/restore-defaults`   | Recria os tipos padrão                  |
+| PATCH     | `/metrics/templates/:id`                | Manutenção do catálogo                  |
+| GET/POST  | `/metrics/activity/:activityId`         | Medições configuradas em uma atividade  |
+| PATCH     | `/metrics/:id`                          | Manutenção da medição da atividade      |
 
 ### Atividades e registros
 
-| Método | Rota                              | Descrição                                        |
-| ------ | --------------------------------- | ------------------------------------------------ |
-| GET    | `/activities`                     | Lista com busca, tipo, status e categorias       |
-| GET    | `/activities/map`                 | Atividades com pin para o mapa administrativo    |
-| GET    | `/activities/slug/:slug`          | Detalhe por slug                                 |
-| GET    | `/activities/:id`                 | Detalhe por id                                   |
-| GET    | `/activities/:id/dashboard`       | Séries e agregações por medição                  |
-| POST   | `/activities`                     | Cria atividade com categorias, pin e medições    |
-| PATCH  | `/activities/:id`                 | Atualiza atividade                               |
-| PUT    | `/activities/:id/location`        | Grava o pin (x/y em %) no mapa do campus         |
-| DELETE | `/activities/:id`                 | Remove atividade                                 |
-| GET    | `/activities/:id/records/export`  | Exporta registros em CSV                         |
-| GET    | `/records`                        | Lista registros com filtros                      |
-| POST   | `/records`                        | Cria um registro ou um lote (até 500)            |
-| PATCH  | `/records/:id`                    | Atualiza registro                                |
-| DELETE | `/records/:id`                    | Remove registro                                  |
-| GET    | `/dashboard/overview`             | Indicadores consolidados da universidade         |
+| Método | Rota                             | Descrição                                     |
+| ------ | -------------------------------- | --------------------------------------------- |
+| GET    | `/activities`                    | Lista com busca, tipo, status e categorias    |
+| GET    | `/activities/map`                | Atividades com pin para o mapa administrativo |
+| GET    | `/activities/slug/:slug`         | Detalhe por slug                              |
+| GET    | `/activities/:id`                | Detalhe por id                                |
+| GET    | `/activities/:id/dashboard`      | Séries e agregações por medição               |
+| POST   | `/activities`                    | Cria atividade com categorias, pin e medições |
+| PATCH  | `/activities/:id`                | Atualiza atividade                            |
+| PUT    | `/activities/:id/location`       | Grava o pin (x/y em %) no mapa do campus      |
+| GET    | `/activities/:id/records/export` | Exporta registros em CSV                      |
+| GET    | `/records`                       | Lista registros com filtros                   |
+| POST   | `/records`                       | Cria um registro ou um lote (até 500)         |
+| PATCH  | `/records/:id`                   | Atualiza registro                             |
+| GET    | `/dashboard/overview`            | Indicadores consolidados da universidade      |
 
 ### Rotas públicas
 
-| Método | Rota                                                              | Descrição                            |
-| ------ | ----------------------------------------------------------------- | ------------------------------------ |
-| GET    | `/public/universities`                                            | Universidades ativas                 |
-| GET    | `/public/universities/:university`                                | Perfil público e mapa do campus      |
-| GET    | `/public/universities/:university/categories`                     | Categorias para o filtro do mapa     |
-| GET    | `/public/universities/:university/activities`                     | Pins do mapa com filtros             |
-| GET    | `/public/universities/:university/activities/:activity`           | Detalhe público da atividade         |
-| GET    | `/public/universities/:university/activities/:activity/dashboard` | Dados dos gráficos públicos          |
-| GET    | `/public/universities/:university/activities/:activity/records`   | Últimos registros                    |
+| Método | Rota                                                              | Descrição                        |
+| ------ | ----------------------------------------------------------------- | -------------------------------- |
+| GET    | `/public/universities`                                            | Universidades ativas             |
+| GET    | `/public/universities/:university`                                | Perfil público e mapa do campus  |
+| GET    | `/public/universities/:university/categories`                     | Categorias para o filtro do mapa |
+| GET    | `/public/universities/:university/activities`                     | Pins do mapa com filtros         |
+| GET    | `/public/universities/:university/activities/:activity`           | Detalhe público da atividade     |
+| GET    | `/public/universities/:university/activities/:activity/dashboard` | Dados dos gráficos públicos      |
+| GET    | `/public/universities/:university/activities/:activity/records`   | Últimos registros                |
 
 ### Ingestão de dados por dispositivos (IoT)
 
@@ -260,7 +294,7 @@ Canais:
 - `activity:<id>` — liberado sem token quando a atividade é pública (usado pelos dashboards públicos).
 - `university:<id>` — exige JWT da própria universidade (usado pelo painel administrativo).
 
-Eventos publicados: `record.created`, `record.updated`, `record.deleted`, `activity.created`, `activity.updated`, `activity.deleted`, `metric.created`, `metric.updated`, `metric.deleted`, `category.changed`, `university.updated`.
+Eventos publicados: `record.created`, `record.updated`, `activity.created`, `activity.updated`, `metric.created`, `metric.updated`, `category.changed`, `university.updated`.
 
 Formato:
 
@@ -293,33 +327,82 @@ Enquanto as variáveis `R2_*` estiverem vazias, `/uploads/config` devolve `enabl
 
 ## Seed
 
-`npm run db:seed` cria:
+O seed cria o mínimo para entrar no sistema, sem depender de variável de ambiente: os dados ficam
+declarados em [`prisma/seed-data.ts`](prisma/seed-data.ts) (universidade, usuários e senha) junto
+com as 17 ODS (`src/modules/categories/sdg.ts`) e os 12 tipos de medição
+(`src/modules/metrics/default-templates.ts`).
 
-- as 17 ODS como categorias de sistema, com imagem vetorial;
-- super admin (`SEED_SUPER_ADMIN_EMAIL` / `SEED_SUPER_ADMIN_PASSWORD`);
-- universidade **Campus Verde** (`campus-verde`) com admin, editor, viewer, 2 categorias próprias, 12 tipos de medição, 6 atividades com pins no mapa e ~90 dias de registros;
-- universidade **ITL** (`itl`) com 1 atividade, usada para validar o isolamento de dados.
+O que é criado:
 
-| Usuário                       | Senha         | Papel              |
-| ----------------------------- | ------------- | ------------------ |
-| `admin@smartcampus.dev`       | `admin@123`   | `SUPER_ADMIN`      |
-| `admin@campus-verde.edu.br`   | `campus@123`  | `UNIVERSITY_ADMIN` |
-| `editor@campus-verde.edu.br`  | `campus@123`  | `EDITOR`           |
-| `viewer@campus-verde.edu.br`  | `campus@123`  | `VIEWER`           |
-| `admin@itl.edu.br`            | `itl@12345`   | `UNIVERSITY_ADMIN` |
+- as 17 ODS como categorias de sistema, com imagem vetorial (compartilhadas por todas as universidades);
+- **uma universidade**, já com o logo, a imagem de mapa de exemplo e os 12 tipos de medição padrão;
+- **três usuários** dessa universidade, um de cada perfil, todos com a mesma senha.
+
+| Usuário                  | Perfil             |
+| ------------------------ | ------------------ |
+| `admin@smartcampus.dev`  | `UNIVERSITY_ADMIN` |
+| `editor@smartcampus.dev` | `EDITOR`           |
+| `viewer@smartcampus.dev` | `VIEWER`           |
+
+Senha dos três: `smart@123456`. Nenhum `SUPER_ADMIN` é criado.
+
+### Opção 1: rodar pelo Node
+
+```bash
+npm run db:seed
+```
+
+### Opção 2: rodar o SQL direto no banco
+
+[`prisma/seed.sql`](prisma/seed.sql) faz exatamente o mesmo, em SQL puro. Abra o arquivo no DBeaver
+(ou em qualquer cliente) conectado ao banco do Smart Campus e execute o script inteiro; por linha de
+comando:
+
+```bash
+psql -U postgres -h localhost -d smartcampus -f prisma/seed.sql
+```
+
+O banco precisa estar com as tabelas criadas (`npm run prisma:migrate` ou `npm run db:push`). No
+final o próprio script mostra uma tabela com a universidade, os e-mails, os perfis e a senha.
+
+O arquivo é gerado a partir do mesmo `prisma/seed-data.ts`, então os dois caminhos nunca divergem:
+
+```bash
+npm run db:seed:sql
+```
+
+Rode esse comando depois de alterar o `seed-data.ts` (inclusive para trocar a senha, que entra no
+SQL já como hash bcrypt).
+
+### Rodar mais de uma vez
+
+Os dois caminhos são idempotentes: nada é duplicado. As ODS que já existem são mantidas, a
+universidade tem os dados institucionais atualizados e os usuários têm nome, perfil e senha
+regravados. A imagem do mapa do campus só é preenchida se ainda estiver vazia, para não sobrescrever
+um mapa real que já tenha sido enviado.
+
+### Outra universidade
+
+Para subir o sistema para outra instituição, altere o `slug`, o nome e os e-mails em
+`prisma/seed-data.ts` e rode o seed novamente (ou gere um novo `seed.sql`). Cada execução com um
+`slug` diferente cria uma universidade nova, com os próprios usuários e tipos de medição, sem tocar
+nas existentes.
 
 ## Estrutura
 
 ```
 prisma/
   schema.prisma          modelo de dados
-  seed.ts                dados iniciais
+  seed-data.ts           universidade, usuários e senha do seed
+  seed.ts                seed executado pelo Node
+  seed.sql               mesmo seed em SQL, para rodar no banco
+  generate-sql.ts        gera o seed.sql a partir do seed-data
 src/
   app.ts                 montagem do Fastify (cors, rate limit, jwt, swagger, ws)
   server.ts              bootstrap e shutdown
   env.ts                 variáveis de ambiente validadas com Zod
   routes.ts              registro dos módulos
-  lib/                   prisma, slug, senha, erros, storage R2
+  lib/                   prisma, slug, senha, erros, storage R2, fuso do token
   plugins/               autenticação/tenant e tratamento de erros
   modules/               auth, universities, users, categories, activities,
                          metrics, records, dashboard, public, uploads, tokens
