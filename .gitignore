@@ -5,3 +5,6 @@ dist
 *.log
 coverage
 .DS_Store
+
+# imagens enviadas pelas telas quando o R2 nao esta configurado
+storage/

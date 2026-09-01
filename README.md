@@ -117,7 +117,8 @@ Pontos importantes:
 - `ActivityMetric` é o que responde "com qual tipo de registro estou recebendo": define chave, unidade, tipo do valor (`NUMBER`, `INTEGER`, `BOOLEAN`, `TEXT`), agregação (`SUM`, `AVG`, `MIN`, `MAX`, `LAST`, `COUNT`) e o tipo de gráfico sugerido.
 - `ActivityRecord` grava o valor na coluna compatível com o tipo da medição e mantém `source` (`MANUAL`, `DEVICE`, `IMPORT`).
 - Uma atividade pode ter **vários responsáveis**: a tabela `ActivityResponsible` liga atividade e usuário. Nas rotas, `responsibleIds` (entrada) e `responsibles` (saída) substituem o antigo `responsibleId`.
-- `University` guarda apenas o `logoUrl` como identidade da instituição, além da imagem do mapa do campus.
+- O schema só tem colunas que alguma tela usa. `University`, por exemplo, guarda nome, sigla, cidade, estado, e-mail de contato, `logoUrl`, a imagem do mapa e a descrição dele — nada de site, cores ou dimensões da imagem (a proporção do mapa é medida da própria imagem no front).
+- As exceções são colunas de infraestrutura, que não aparecem em tela mas sustentam funcionalidades: `slug` (rotas), `University.timezone` (expiração do token à meia-noite), `University.isActive` (tenant fora do ar), `createdById` (autoria dos registros) e `createdAt`/`updatedAt`.
 - **Nada é apagado pela API**: não existem rotas `DELETE` para universidades, usuários, categorias, atividades, medições, registros ou tokens. Para retirar algo de circulação use `isActive = false` (usuários e categorias), o `status` da atividade ou a revogação do token.
 
 ## Isolamento entre universidades
@@ -322,15 +323,26 @@ Cada registro gravado (manual ou por dispositivo) publica o evento, e o front in
 
 Limite global de `RATE_LIMIT_MAX` requisições por `RATE_LIMIT_WINDOW`, com chave por token/api-key e, na ausência deles, por IP. Limites específicos: login 10/min, troca de senha 5/5min, criação de token 20/min, upload pré-assinado 60/min, registros manuais 600/min, ingestão IoT 1200/min, rotas públicas 120–240/min. O `/health` e o WebSocket ficam fora do limite.
 
-## Armazenamento de imagens (Cloudflare R2)
+## Armazenamento de imagens
 
-O upload é feito pelo navegador com URL pré-assinada, sem passar arquivo pela API:
+O usuário nunca digita caminho de imagem: as telas abrem o seletor de arquivos e mandam o arquivo
+para `POST /uploads/file` (`multipart/form-data` com os campos `file` e `target`). A rota devolve a
+URL pública que é gravada no cadastro.
 
-1. `POST /uploads/presign` com `target` (`university-map`, `university-logo`, `category-icon`, `activity-cover`), `fileName` e `contentType`.
-2. A resposta traz `uploadUrl` (PUT direto no R2), `key` e `publicUrl`.
-3. O `publicUrl` é salvo no campo correspondente (por exemplo `University.mapImageUrl`).
+| Cenário                      | Onde o arquivo fica                                                       |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| Variáveis `R2_*` preenchidas | vai para o bucket Cloudflare R2 e a URL usa `R2_PUBLIC_URL`               |
+| Sem R2 (padrão de dev)       | é gravado em `UPLOAD_DIR` (`storage/uploads`) e servido em `/uploads/...` |
 
-Enquanto as variáveis `R2_*` estiverem vazias, `/uploads/config` devolve `enabled: false` e o front usa a imagem de mapa de exemplo (`/campus-map.svg`).
+Assim o upload funciona desde o primeiro `npm run dev`, sem depender do bucket. `GET /uploads/config`
+informa qual dos dois está ativo (`storage: 'r2' | 'local'`) e o tamanho máximo aceito
+(`R2_UPLOAD_MAX_SIZE`, 10 MB por padrão). Aceita PNG, JPEG, WEBP e SVG.
+
+Destinos (`target`): `university-logo`, `university-map` e `category-icon`. A chave
+inclui a universidade da sessão, então imagens de instituições diferentes nunca se misturam.
+
+`POST /uploads/presign` continua disponível para quem quiser enviar direto do navegador para o R2
+(fluxo com URL pré-assinada), e `DELETE /uploads` remove um arquivo do bucket.
 
 ## Seed
 

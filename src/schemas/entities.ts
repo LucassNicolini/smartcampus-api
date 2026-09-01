@@ -43,15 +43,10 @@ export const universitySchema = z
     acronym: z.string().nullable(),
     city: z.string().nullable(),
     state: z.string().nullable(),
-    country: z.string(),
     timezone: z.string(),
-    websiteUrl: z.string().nullable(),
     contactEmail: z.string().nullable(),
     logoUrl: z.string().nullable(),
-    primaryColor: z.string().describe('Cor institucional em hexadecimal'),
     mapImageUrl: z.string().nullable().describe('Imagem do mapa do campus'),
-    mapImageWidth: z.number().int().nullable(),
-    mapImageHeight: z.number().int().nullable(),
     mapDescription: z.string().nullable(),
     isActive: z.boolean(),
     createdAt: dateTime,
@@ -74,7 +69,6 @@ export const userSchema = z
     name: z.string(),
     email: z.string(),
     role: userRoleSchema,
-    avatarUrl: z.string().nullable(),
     isActive: z.boolean(),
     lastLoginAt: nullableDateTime,
     universityId: z.string().uuid().nullable(),
@@ -102,7 +96,6 @@ export const categorySchema = z
     sdgNumber: z.number().int().nullable().describe('Número do ODS, quando for categoria padrão'),
     isSystem: z.boolean(),
     isActive: z.boolean(),
-    position: z.number().int(),
     createdAt: dateTime,
     updatedAt: dateTime,
     _count: z.object({ activities: z.number().int() }),
@@ -149,7 +142,6 @@ export const metricTemplateSchema = z
     aggregation: metricAggregationSchema,
     chartType: metricChartTypeSchema,
     colorHex: z.string(),
-    isActive: z.boolean(),
     createdAt: dateTime,
     updatedAt: dateTime,
   })
@@ -166,14 +158,12 @@ export const activityMetricSchema = z
     templateId: z.string().uuid().nullable(),
     key: z.string().describe('Chave usada pelos dispositivos ao enviar registros'),
     label: z.string(),
-    description: z.string().nullable(),
     unit: z.string().nullable(),
     valueType: metricValueTypeSchema,
     aggregation: metricAggregationSchema,
     chartType: metricChartTypeSchema,
     colorHex: z.string(),
     targetValue: z.number().nullable().describe('Meta exibida nos gráficos'),
-    isRequired: z.boolean(),
     position: z.number().int(),
     createdAt: dateTime,
     updatedAt: dateTime,
@@ -193,7 +183,6 @@ const activityBaseSchema = z.object({
   description: z.string().nullable(),
   kind: activityKindSchema,
   status: activityStatusSchema,
-  coverImageUrl: z.string().nullable(),
   locationLabel: z.string().nullable(),
   mapX: z.number().nullable().describe('Posição horizontal do pin, em % da imagem do mapa'),
   mapY: z.number().nullable().describe('Posição vertical do pin, em % da imagem do mapa'),
@@ -215,7 +204,6 @@ export const activityDetailSchema = activityBaseSchema
           id: z.string().uuid(),
           name: z.string(),
           email: z.string(),
-          avatarUrl: z.string().nullable(),
         }),
       )
       .describe('Usuários responsáveis pela atividade'),
@@ -261,7 +249,6 @@ const recordBaseSchema = z.object({
   recordedAt: dateTime,
   source: recordSourceSchema,
   note: z.string().nullable(),
-  metadata: z.unknown().nullable(),
   createdById: z.string().uuid().nullable(),
   createdAt: dateTime,
 })
@@ -417,14 +404,9 @@ export const publicUniversitySchema = z
     acronym: z.string().nullable(),
     city: z.string().nullable(),
     state: z.string().nullable(),
-    country: z.string(),
     logoUrl: z.string().nullable(),
-    primaryColor: z.string(),
     mapImageUrl: z.string().nullable(),
-    mapImageWidth: z.number().int().nullable(),
-    mapImageHeight: z.number().int().nullable(),
     mapDescription: z.string().nullable(),
-    websiteUrl: z.string().nullable(),
   })
   .describe('Dados públicos da universidade e do mapa do campus')
 
@@ -435,7 +417,6 @@ export const publicUniversityListItemSchema = z
     name: z.string(),
     acronym: z.string().nullable(),
     logoUrl: z.string().nullable(),
-    primaryColor: z.string(),
     city: z.string().nullable(),
     state: z.string().nullable(),
     _count: z.object({ activities: z.number().int() }),
@@ -450,7 +431,6 @@ export const publicActivityListItemSchema = z
     summary: z.string().nullable(),
     kind: activityKindSchema,
     status: activityStatusSchema,
-    coverImageUrl: z.string().nullable(),
     locationLabel: z.string().nullable(),
     mapX: z.number().nullable(),
     mapY: z.number().nullable(),
@@ -479,7 +459,6 @@ export const publicActivityDetailSchema = z
     description: z.string().nullable(),
     kind: activityKindSchema,
     status: activityStatusSchema,
-    coverImageUrl: z.string().nullable(),
     locationLabel: z.string().nullable(),
     mapX: z.number().nullable(),
     mapY: z.number().nullable(),
@@ -490,7 +469,6 @@ export const publicActivityDetailSchema = z
     responsibles: z.array(
       z.object({
         name: z.string(),
-        avatarUrl: z.string().nullable(),
       }),
     ),
     categories: z.array(categoryChipSchema),
@@ -499,7 +477,6 @@ export const publicActivityDetailSchema = z
         id: z.string().uuid(),
         key: z.string(),
         label: z.string(),
-        description: z.string().nullable(),
         unit: z.string().nullable(),
         valueType: metricValueTypeSchema,
         aggregation: metricAggregationSchema,
@@ -538,7 +515,6 @@ export const sessionUserSchema = z
     name: z.string(),
     email: z.string(),
     role: userRoleSchema,
-    avatarUrl: z.string().nullable(),
   })
   .describe('Usuário autenticado')
 
@@ -547,7 +523,6 @@ export const sessionUniversitySchema = z
     id: z.string().uuid(),
     slug: z.string(),
     name: z.string(),
-    primaryColor: z.string(),
     logoUrl: z.string().nullable(),
     timezone: z.string().describe('Fuso usado para calcular a expiração do token'),
   })
@@ -573,7 +548,6 @@ export const profileResponseSchema = z
       name: z.string(),
       email: z.string(),
       role: userRoleSchema,
-      avatarUrl: z.string().nullable(),
       lastLoginAt: nullableDateTime,
       university: z
         .object({
@@ -581,7 +555,6 @@ export const profileResponseSchema = z
           slug: z.string(),
           name: z.string(),
           acronym: z.string().nullable(),
-          primaryColor: z.string(),
           logoUrl: z.string().nullable(),
           mapImageUrl: z.string().nullable(),
         })
@@ -593,7 +566,6 @@ export const profileResponseSchema = z
         slug: z.string(),
         name: z.string(),
         acronym: z.string().nullable(),
-        primaryColor: z.string(),
         logoUrl: z.string().nullable(),
         mapImageUrl: z.string().nullable(),
       })
@@ -612,12 +584,25 @@ export const healthResponseSchema = z
 
 export const uploadConfigSchema = z
   .object({
+    storage: z
+      .enum(['r2', 'local'])
+      .describe('r2 quando o bucket está configurado, local caso contrário'),
     enabled: z.boolean().describe('Indica se as credenciais do bucket R2 estão configuradas'),
     bucket: z.string().nullable(),
     publicUrl: z.string().nullable(),
     maxSize: z.number().int().describe('Tamanho máximo aceito em bytes'),
   })
   .describe('Configuração do armazenamento de imagens')
+
+export const uploadedFileSchema = z
+  .object({
+    key: z.string().describe('Caminho do arquivo no bucket ou na pasta local'),
+    publicUrl: z.string().describe('URL para gravar no cadastro e exibir no front'),
+    storage: z.enum(['r2', 'local']).describe('Onde o arquivo foi guardado'),
+    contentType: z.string(),
+    size: z.number().int().describe('Tamanho em bytes'),
+  })
+  .describe('Imagem enviada')
 
 export const presignedUploadSchema = z
   .object({

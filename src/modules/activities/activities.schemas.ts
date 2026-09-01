@@ -23,7 +23,6 @@ export const activityMetricInputSchema = z.object({
   chartType: metricChartTypeSchema.default('LINE'),
   colorHex: hexColorSchema.default('#0f766e'),
   targetValue: z.coerce.number().optional().nullable(),
-  isRequired: z.boolean().default(false),
   position: z.coerce.number().int().min(0).default(0),
 })
 
@@ -33,7 +32,6 @@ export const createActivitySchema = z.object({
   description: z.string().max(5000).optional().nullable(),
   kind: activityKindSchema.default('PROJECT'),
   status: activityStatusSchema.default('ACTIVE'),
-  coverImageUrl: z.string().max(500).optional().nullable(),
   locationLabel: z.string().max(180).optional().nullable(),
   mapX: z.coerce.number().min(0).max(100).optional().nullable(),
   mapY: z.coerce.number().min(0).max(100).optional().nullable(),

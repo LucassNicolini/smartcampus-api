@@ -17,6 +17,10 @@ import { componentSchemas } from './docs/schemas.js'
 import { corsOrigins, env } from './env.js'
 import { authPlugin } from './plugins/auth.js'
 import { errorHandler } from './plugins/error-handler.js'
+import fastifyMultipart from '@fastify/multipart'
+import fastifyStatic from '@fastify/static'
+import { mkdir } from 'node:fs/promises'
+import { localUploadRoot } from './lib/storage.js'
 import { registerRoutes } from './routes.js'
 import { websocketRoutes } from './ws/routes.js'
 
@@ -64,6 +68,19 @@ export async function buildApp(): Promise<FastifyInstance> {
       code: 'RATE_LIMIT_EXCEEDED',
       message: `Too many requests. Try again in ${context.after}.`,
     }),
+  })
+
+  await app.register(fastifyMultipart, {
+    limits: { fileSize: env.R2_UPLOAD_MAX_SIZE, files: 1 },
+  })
+
+  const uploadRoot = localUploadRoot()
+  await mkdir(uploadRoot, { recursive: true })
+
+  await app.register(fastifyStatic, {
+    root: uploadRoot,
+    prefix: '/uploads/',
+    decorateReply: false,
   })
 
   await app.register(authPlugin)

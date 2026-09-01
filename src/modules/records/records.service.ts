@@ -9,7 +9,6 @@ export type RecordValueInput = {
   value: number | string | boolean
   recordedAt?: Date
   note?: string | null
-  metadata?: Record<string, unknown> | null
 }
 
 type ResolvedMetric = Pick<ActivityMetric, 'id' | 'key' | 'valueType' | 'label'>
@@ -80,7 +79,6 @@ export async function createActivityRecords(input: {
       metricId: metric.id,
       recordedAt: record.recordedAt ?? new Date(),
       note: record.note ?? null,
-      metadata: (record.metadata ?? undefined) as never,
       source: input.source,
       createdById: input.createdById ?? null,
       ...buildValueColumns(metric, record.value),

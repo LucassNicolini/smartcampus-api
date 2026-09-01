@@ -96,11 +96,11 @@ BEGIN;
 --    Ficam com "universityId" nulo, ou seja, são compartilhadas por todas as universidades.
 INSERT INTO "Category" (
   id, "universityId", slug, name, description, "colorHex", "iconUrl", "sdgNumber",
-  "isSystem", "isActive", position, "createdAt", "updatedAt"
+  "isSystem", "isActive", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), NULL, dados.slug, dados.name, dados.description, dados."colorHex",
-  dados."iconUrl", dados."sdgNumber", true, true, dados."sdgNumber", now(), now()
+  dados."iconUrl", dados."sdgNumber", true, true, now(), now()
 FROM (
   VALUES
 ${categoryRows}
@@ -112,9 +112,8 @@ WHERE NOT EXISTS (
 
 -- 2. Universidade dos usuários criados abaixo.
 INSERT INTO "University" (
-  id, slug, name, acronym, city, state, country, timezone, "primaryColor",
-  "logoUrl", "contactEmail", "websiteUrl", "mapImageUrl",
-  "mapImageWidth", "mapImageHeight", "mapDescription", "isActive", "createdAt", "updatedAt"
+  id, slug, name, acronym, city, state, timezone,
+  "logoUrl", "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
 )
 VALUES (
   gen_random_uuid(),
@@ -123,15 +122,10 @@ VALUES (
   ${text(seedUniversity.acronym)},
   ${text(seedUniversity.city)},
   ${text(seedUniversity.state)},
-  ${text(seedUniversity.country)},
   ${text(seedUniversity.timezone)},
-  ${text(seedUniversity.primaryColor)},
   ${text(seedUniversity.logoUrl)},
   ${text(seedUniversity.contactEmail)},
-  ${text(seedUniversity.websiteUrl)},
   ${text(seedUniversity.mapImageUrl)},
-  ${number(seedUniversity.mapImageWidth)},
-  ${number(seedUniversity.mapImageHeight)},
   ${text(seedUniversity.mapDescription)},
   true, now(), now()
 )
@@ -140,15 +134,10 @@ ON CONFLICT (slug) DO UPDATE SET
   acronym = EXCLUDED.acronym,
   city = EXCLUDED.city,
   state = EXCLUDED.state,
-  country = EXCLUDED.country,
   timezone = EXCLUDED.timezone,
-  "primaryColor" = EXCLUDED."primaryColor",
   "logoUrl" = COALESCE("University"."logoUrl", EXCLUDED."logoUrl"),
   "contactEmail" = EXCLUDED."contactEmail",
-  "websiteUrl" = EXCLUDED."websiteUrl",
   "mapImageUrl" = COALESCE("University"."mapImageUrl", EXCLUDED."mapImageUrl"),
-  "mapImageWidth" = COALESCE("University"."mapImageWidth", EXCLUDED."mapImageWidth"),
-  "mapImageHeight" = COALESCE("University"."mapImageHeight", EXCLUDED."mapImageHeight"),
   "mapDescription" = COALESCE("University"."mapDescription", EXCLUDED."mapDescription"),
   "isActive" = true,
   "updatedAt" = now();
@@ -157,12 +146,12 @@ ON CONFLICT (slug) DO UPDATE SET
 --    É o que as atividades usam para saber qual tipo de registro estão recebendo.
 INSERT INTO "MetricTemplate" (
   id, "universityId", slug, name, description, unit, "valueType", "aggregation",
-  "chartType", "colorHex", "isActive", "createdAt", "updatedAt"
+  "chartType", "colorHex", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.description, dados.unit,
   dados."valueType"::"MetricValueType", dados.aggregation::"MetricAggregation",
-  dados."chartType"::"MetricChartType", dados."colorHex", true, now(), now()
+  dados."chartType"::"MetricChartType", dados."colorHex", now(), now()
 FROM "University" universidade
 CROSS JOIN (
   VALUES

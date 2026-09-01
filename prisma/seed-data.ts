@@ -10,15 +10,10 @@ export const seedUniversity = {
   acronym: 'USC',
   city: 'Florianópolis',
   state: 'SC',
-  country: 'Brasil',
   timezone: 'America/Sao_Paulo',
-  primaryColor: '#0f766e',
   logoUrl: '/brand/smart-campus-logo.svg',
   contactEmail: 'sustentabilidade@smart-campus.edu.br',
-  websiteUrl: 'https://www.smart-campus.edu.br',
   mapImageUrl: '/campus-map.svg',
-  mapImageWidth: 1600,
-  mapImageHeight: 1000,
   mapDescription: 'Mapa do campus sede com blocos acadêmicos, laboratórios e áreas verdes',
 }
 

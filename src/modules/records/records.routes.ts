@@ -23,7 +23,6 @@ const recordItemBaseSchema = z.object({
   value: valueSchema,
   recordedAt: z.coerce.date().optional(),
   note: z.string().max(500).optional().nullable(),
-  metadata: z.record(z.unknown()).optional().nullable(),
 })
 
 const recordItemSchema = recordItemBaseSchema.refine(
@@ -158,7 +157,6 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
                 value: body.value,
                 recordedAt: body.recordedAt,
                 note: body.note,
-                metadata: body.metadata,
               },
             ]
           : [])
@@ -309,7 +307,6 @@ Exemplo de lote:
                 value: body.value,
                 recordedAt: body.recordedAt,
                 note: body.note,
-                metadata: body.metadata,
               },
             ]
           : [])

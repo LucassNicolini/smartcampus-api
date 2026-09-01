@@ -50,7 +50,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
               id: true,
               slug: true,
               name: true,
-              primaryColor: true,
               logoUrl: true,
               timezone: true,
             },
@@ -86,7 +85,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           name: user.name,
           email: user.email,
           role: user.role,
-          avatarUrl: user.avatarUrl,
         },
         university: user.university,
       }
@@ -119,7 +117,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           name: true,
           email: true,
           role: true,
-          avatarUrl: true,
           lastLoginAt: true,
           university: {
             select: {
@@ -127,7 +124,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
               slug: true,
               name: true,
               acronym: true,
-              primaryColor: true,
               logoUrl: true,
               mapImageUrl: true,
             },

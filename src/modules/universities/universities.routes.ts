@@ -15,7 +15,6 @@ import {
 } from '../../schemas/responses.js'
 import {
   buildMeta,
-  hexColorSchema,
   idParamsSchema,
   paginationSchema,
   skipTake,
@@ -29,15 +28,10 @@ const universityBaseSchema = z.object({
   acronym: z.string().max(20).optional().nullable(),
   city: z.string().max(120).optional().nullable(),
   state: z.string().max(120).optional().nullable(),
-  country: z.string().max(120).optional(),
   timezone: z.string().max(60).optional(),
-  websiteUrl: z.string().url().optional().nullable(),
   contactEmail: z.string().email().optional().nullable(),
   logoUrl: z.string().max(500).optional().nullable(),
-  primaryColor: hexColorSchema.optional(),
   mapImageUrl: z.string().max(500).optional().nullable(),
-  mapImageWidth: z.coerce.number().int().positive().optional().nullable(),
-  mapImageHeight: z.coerce.number().int().positive().optional().nullable(),
   mapDescription: z.string().max(500).optional().nullable(),
   isActive: z.boolean().optional(),
 })
@@ -65,8 +59,6 @@ const listQuerySchema = paginationSchema.extend({
 
 const mapSchema = z.object({
   mapImageUrl: z.string().max(500),
-  mapImageWidth: z.coerce.number().int().positive().optional(),
-  mapImageHeight: z.coerce.number().int().positive().optional(),
   mapDescription: z.string().max(500).optional(),
 })
 

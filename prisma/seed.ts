@@ -26,7 +26,6 @@ async function seedCategories(): Promise<number> {
       sdgNumber: category.sdgNumber,
       isSystem: true,
       isActive: true,
-      position: category.sdgNumber,
     }
 
     if (existing) {
@@ -48,11 +47,8 @@ async function seedInstitution() {
     acronym: seedUniversity.acronym,
     city: seedUniversity.city,
     state: seedUniversity.state,
-    country: seedUniversity.country,
     timezone: seedUniversity.timezone,
-    primaryColor: seedUniversity.primaryColor,
     contactEmail: seedUniversity.contactEmail,
-    websiteUrl: seedUniversity.websiteUrl,
   }
 
   if (!existing) {
@@ -61,8 +57,6 @@ async function seedInstitution() {
         ...identity,
         slug: seedUniversity.slug,
         mapImageUrl: seedUniversity.mapImageUrl,
-        mapImageWidth: seedUniversity.mapImageWidth,
-        mapImageHeight: seedUniversity.mapImageHeight,
         mapDescription: seedUniversity.mapDescription,
       },
     })
@@ -73,8 +67,6 @@ async function seedInstitution() {
     data: {
       ...identity,
       mapImageUrl: existing.mapImageUrl ?? seedUniversity.mapImageUrl,
-      mapImageWidth: existing.mapImageWidth ?? seedUniversity.mapImageWidth,
-      mapImageHeight: existing.mapImageHeight ?? seedUniversity.mapImageHeight,
       mapDescription: existing.mapDescription ?? seedUniversity.mapDescription,
     },
   })

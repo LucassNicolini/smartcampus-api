@@ -20,11 +20,11 @@ BEGIN;
 --    Ficam com "universityId" nulo, ou seja, são compartilhadas por todas as universidades.
 INSERT INTO "Category" (
   id, "universityId", slug, name, description, "colorHex", "iconUrl", "sdgNumber",
-  "isSystem", "isActive", position, "createdAt", "updatedAt"
+  "isSystem", "isActive", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), NULL, dados.slug, dados.name, dados.description, dados."colorHex",
-  dados."iconUrl", dados."sdgNumber", true, true, dados."sdgNumber", now(), now()
+  dados."iconUrl", dados."sdgNumber", true, true, now(), now()
 FROM (
   VALUES
     ('sdg-1', 'ODS 1 - Erradicação da Pobreza', 'Acabar com a pobreza em todas as suas formas, em todos os lugares', '#E5243B', '/sdg/sdg-1.svg', 1),
@@ -52,9 +52,8 @@ WHERE NOT EXISTS (
 
 -- 2. Universidade dos usuários criados abaixo.
 INSERT INTO "University" (
-  id, slug, name, acronym, city, state, country, timezone, "primaryColor",
-  "logoUrl", "contactEmail", "websiteUrl", "mapImageUrl",
-  "mapImageWidth", "mapImageHeight", "mapDescription", "isActive", "createdAt", "updatedAt"
+  id, slug, name, acronym, city, state, timezone,
+  "logoUrl", "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
 )
 VALUES (
   gen_random_uuid(),
@@ -63,15 +62,10 @@ VALUES (
   'USC',
   'Florianópolis',
   'SC',
-  'Brasil',
   'America/Sao_Paulo',
-  '#0f766e',
   '/brand/smart-campus-logo.svg',
   'sustentabilidade@smart-campus.edu.br',
-  'https://www.smart-campus.edu.br',
   '/campus-map.svg',
-  1600,
-  1000,
   'Mapa do campus sede com blocos acadêmicos, laboratórios e áreas verdes',
   true, now(), now()
 )
@@ -80,15 +74,10 @@ ON CONFLICT (slug) DO UPDATE SET
   acronym = EXCLUDED.acronym,
   city = EXCLUDED.city,
   state = EXCLUDED.state,
-  country = EXCLUDED.country,
   timezone = EXCLUDED.timezone,
-  "primaryColor" = EXCLUDED."primaryColor",
   "logoUrl" = COALESCE("University"."logoUrl", EXCLUDED."logoUrl"),
   "contactEmail" = EXCLUDED."contactEmail",
-  "websiteUrl" = EXCLUDED."websiteUrl",
   "mapImageUrl" = COALESCE("University"."mapImageUrl", EXCLUDED."mapImageUrl"),
-  "mapImageWidth" = COALESCE("University"."mapImageWidth", EXCLUDED."mapImageWidth"),
-  "mapImageHeight" = COALESCE("University"."mapImageHeight", EXCLUDED."mapImageHeight"),
   "mapDescription" = COALESCE("University"."mapDescription", EXCLUDED."mapDescription"),
   "isActive" = true,
   "updatedAt" = now();
@@ -97,12 +86,12 @@ ON CONFLICT (slug) DO UPDATE SET
 --    É o que as atividades usam para saber qual tipo de registro estão recebendo.
 INSERT INTO "MetricTemplate" (
   id, "universityId", slug, name, description, unit, "valueType", "aggregation",
-  "chartType", "colorHex", "isActive", "createdAt", "updatedAt"
+  "chartType", "colorHex", "createdAt", "updatedAt"
 )
 SELECT
   gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.description, dados.unit,
   dados."valueType"::"MetricValueType", dados.aggregation::"MetricAggregation",
-  dados."chartType"::"MetricChartType", dados."colorHex", true, now(), now()
+  dados."chartType"::"MetricChartType", dados."colorHex", now(), now()
 FROM "University" universidade
 CROSS JOIN (
   VALUES
@@ -136,9 +125,9 @@ SELECT
 FROM "University" universidade
 CROSS JOIN (
   VALUES
-    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'UNIVERSITY_ADMIN'),
-    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'PROJECT_MANAGER'),
-    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$lRpMpuJ6Xgohj4t/6PI3RefzuIddtiyyLQA3d2q0BxEQX7kERVb2m', 'ACTION_MANAGER')
+    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'UNIVERSITY_ADMIN'),
+    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'PROJECT_MANAGER'),
+    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'ACTION_MANAGER')
 ) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = 'smart-campus'
 ON CONFLICT (email) DO UPDATE SET

@@ -29,6 +29,7 @@ import {
   publicUniversityListItemSchema,
   publicUniversitySchema,
   uploadConfigSchema,
+  uploadedFileSchema,
   universitySchema,
   universityWithCountsSchema,
   userSchema,
@@ -69,5 +70,6 @@ export const componentSchemas: Record<string, z.ZodTypeAny> = {
   PublicActivityListItem: publicActivityListItemSchema,
   PublicActivityRecord: publicActivityRecordSchema,
   UploadConfig: uploadConfigSchema,
+  UploadedFile: uploadedFileSchema,
   PresignedUpload: presignedUploadSchema,
 }

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import { env, isStorageConfigured } from '../env.js'
@@ -26,13 +28,12 @@ function getClient(): S3Client {
   return client
 }
 
-export type UploadTarget = 'university-map' | 'university-logo' | 'category-icon' | 'activity-cover'
+export type UploadTarget = 'university-map' | 'university-logo' | 'category-icon'
 
 const folders: Record<UploadTarget, string> = {
   'university-map': 'universities/maps',
   'university-logo': 'universities/logos',
   'category-icon': 'categories/icons',
-  'activity-cover': 'activities/covers',
 }
 
 export function buildObjectKey(target: UploadTarget, fileName: string, scope?: string): string {
@@ -73,6 +74,42 @@ export async function createPresignedUpload(input: {
     publicUrl: publicUrlFor(input.key),
     expiresIn,
   }
+}
+
+export function localUploadRoot(): string {
+  return resolve(process.cwd(), env.UPLOAD_DIR)
+}
+
+export function localPublicUrl(key: string): string {
+  const base = env.PUBLIC_URL ? env.PUBLIC_URL.replace(/\/$/, '') : `http://localhost:${env.PORT}`
+
+  return `${base}/uploads/${key}`
+}
+
+export async function uploadObject(input: {
+  key: string
+  contentType: string
+  body: Buffer
+}): Promise<{ key: string; publicUrl: string; storage: 'r2' | 'local' }> {
+  if (isStorageConfigured) {
+    await getClient().send(
+      new PutObjectCommand({
+        Bucket: env.R2_BUCKET,
+        Key: input.key,
+        ContentType: input.contentType,
+        Body: input.body,
+      }),
+    )
+
+    return { key: input.key, publicUrl: publicUrlFor(input.key), storage: 'r2' }
+  }
+
+  const destination = join(localUploadRoot(), input.key)
+
+  await mkdir(dirname(destination), { recursive: true })
+  await writeFile(destination, input.body)
+
+  return { key: input.key, publicUrl: localPublicUrl(input.key), storage: 'local' }
 }
 
 export async function deleteObject(key: string): Promise<void> {

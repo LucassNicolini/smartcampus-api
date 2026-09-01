@@ -22,7 +22,6 @@ const createUserSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8).max(72),
   role: roleSchema.default('ACTION_MANAGER'),
-  avatarUrl: z.string().max(500).optional().nullable(),
   isActive: z.boolean().default(true),
 })
 
@@ -46,7 +45,6 @@ const userSelect = {
   name: true,
   email: true,
   role: true,
-  avatarUrl: true,
   isActive: true,
   lastLoginAt: true,
   universityId: true,

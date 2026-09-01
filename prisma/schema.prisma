@@ -61,15 +61,10 @@ model University {
   acronym        String?
   city           String?
   state          String?
-  country        String   @default("Brasil")
   timezone       String   @default("America/Sao_Paulo")
-  websiteUrl     String?
   contactEmail   String?
   logoUrl        String?
-  primaryColor   String   @default("#0f766e")
   mapImageUrl    String?
-  mapImageWidth  Int?
-  mapImageHeight Int?
   mapDescription String?
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
@@ -92,7 +87,6 @@ model User {
   email        String    @unique
   passwordHash String
   role         UserRole  @default(ACTION_MANAGER)
-  avatarUrl    String?
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
@@ -118,7 +112,6 @@ model Category {
   sdgNumber    Int?
   isSystem     Boolean  @default(false)
   isActive     Boolean  @default(true)
-  position     Int      @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -139,7 +132,6 @@ model Activity {
   description   String?
   kind          ActivityKind   @default(PROJECT)
   status        ActivityStatus @default(ACTIVE)
-  coverImageUrl String?
   locationLabel String?
   mapX          Float?
   mapY          Float?
@@ -196,7 +188,6 @@ model MetricTemplate {
   aggregation  MetricAggregation @default(SUM)
   chartType    MetricChartType   @default(LINE)
   colorHex     String            @default("#0f766e")
-  isActive     Boolean           @default(true)
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
@@ -213,14 +204,12 @@ model ActivityMetric {
   templateId  String?           @db.Uuid
   key         String
   label       String
-  description String?
   unit        String?
   valueType   MetricValueType   @default(NUMBER)
   aggregation MetricAggregation @default(SUM)
   chartType   MetricChartType   @default(LINE)
   colorHex    String            @default("#0f766e")
   targetValue Float?
-  isRequired  Boolean           @default(false)
   position    Int               @default(0)
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
@@ -243,7 +232,6 @@ model ActivityRecord {
   recordedAt   DateTime     @default(now())
   source       RecordSource @default(MANUAL)
   note         String?
-  metadata     Json?
   createdById  String?      @db.Uuid
   createdAt    DateTime     @default(now())
 

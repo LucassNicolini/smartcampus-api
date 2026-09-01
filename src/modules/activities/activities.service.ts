@@ -30,7 +30,7 @@ export const activityInclude = {
   responsibles: {
     orderBy: { user: { name: 'asc' } },
     include: {
-      user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      user: { select: { id: true, name: true, email: true } },
     },
   },
   university: { select: { id: true, slug: true, name: true, mapImageUrl: true } },
@@ -147,7 +147,6 @@ export async function resolveMetricsInput(
       chartType: metric.chartType ?? template?.chartType ?? 'LINE',
       colorHex: metric.colorHex ?? template?.colorHex ?? '#0f766e',
       targetValue: metric.targetValue ?? null,
-      isRequired: metric.isRequired ?? false,
       position: metric.position ?? index,
       ...(metric.templateId ? { template: { connect: { id: metric.templateId } } } : {}),
     }

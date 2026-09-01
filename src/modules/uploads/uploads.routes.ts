@@ -4,17 +4,26 @@ import { z } from 'zod'
 import { env } from '../../env.js'
 import { AppError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
-import { presignedUploadSchema, uploadConfigSchema } from '../../schemas/entities.js'
+import {
+  presignedUploadSchema,
+  uploadConfigSchema,
+  uploadedFileSchema,
+} from '../../schemas/entities.js'
 import { authErrors, errorResponses, noContentSchema } from '../../schemas/responses.js'
 import {
   buildObjectKey,
   createPresignedUpload,
   deleteObject,
   storageEnabled,
+  uploadObject,
 } from '../../lib/storage.js'
 
+const fileTargetSchema = z.enum(['university-map', 'university-logo', 'category-icon'])
+
+const fileContentTypeSchema = z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
+
 const presignSchema = z.object({
-  target: z.enum(['university-map', 'university-logo', 'category-icon', 'activity-cover']),
+  target: z.enum(['university-map', 'university-logo', 'category-icon']),
   fileName: z.string().min(1).max(200),
   contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   size: z.coerce.number().int().positive().optional(),
@@ -42,11 +51,81 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     async () => ({
-      enabled: storageEnabled(),
+      enabled: true,
+      storage: (storageEnabled() ? 'r2' : 'local') as 'r2' | 'local',
       bucket: storageEnabled() ? env.R2_BUCKET : null,
       publicUrl: storageEnabled() ? env.R2_PUBLIC_URL : null,
       maxSize: env.R2_UPLOAD_MAX_SIZE,
     }),
+  )
+
+  typed.post(
+    '/file',
+    {
+      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
+      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['uploads'],
+        operationId: 'uploadFile',
+        summary: 'Envia uma imagem escolhida pelo usuário',
+        description: `Recebe o arquivo em \`multipart/form-data\` (campo \`file\`) junto do destino no campo \`target\` (\`university-map\`, \`university-logo\` ou \`category-icon\`) e devolve a URL pública para gravar no cadastro.
+
+É a rota usada pelas telas: o usuário clica no campo, escolhe a imagem no computador e o front manda o arquivo para cá. Com as variáveis \`R2_*\` preenchidas o arquivo vai para o bucket; sem elas, é gravado na pasta \`UPLOAD_DIR\` e servido em \`/uploads\`, então o upload funciona mesmo antes de configurar o R2.
+
+Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
+        consumes: ['multipart/form-data'],
+        security: [{ bearerAuth: [] }],
+        response: {
+          201: uploadedFileSchema,
+          ...errorResponses(401, 403, 413, 422, 429),
+        },
+      },
+    },
+    async (request, reply) => {
+      const file = await request.file()
+
+      if (!file) throw new AppError('Send the image in the file field', 422, 'VALIDATION_ERROR')
+
+      const target = fileTargetSchema.safeParse(
+        typeof file.fields.target === 'object' &&
+          file.fields.target &&
+          'value' in file.fields.target
+          ? file.fields.target.value
+          : undefined,
+      )
+
+      if (!target.success) {
+        throw new AppError('Invalid or missing upload target', 422, 'VALIDATION_ERROR')
+      }
+
+      const contentType = fileContentTypeSchema.safeParse(file.mimetype)
+
+      if (!contentType.success) {
+        throw new AppError(
+          'Only PNG, JPEG, WEBP or SVG images are accepted',
+          422,
+          'VALIDATION_ERROR',
+        )
+      }
+
+      const body = await file.toBuffer()
+
+      if (body.byteLength > env.R2_UPLOAD_MAX_SIZE) {
+        throw new AppError('Image is larger than the allowed size', 413, 'PAYLOAD_TOO_LARGE')
+      }
+
+      const scope = request.auth!.universityId ?? undefined
+      const key = buildObjectKey(target.data, file.filename, scope)
+      const stored = await uploadObject({ key, contentType: contentType.data, body })
+
+      return reply.status(201).send({
+        key: stored.key,
+        publicUrl: stored.publicUrl,
+        storage: stored.storage,
+        contentType: contentType.data,
+        size: body.byteLength,
+      })
+    },
   )
 
   typed.post(

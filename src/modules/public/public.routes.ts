@@ -49,14 +49,9 @@ async function findUniversityBySlug(slug: string) {
       acronym: true,
       city: true,
       state: true,
-      country: true,
       logoUrl: true,
-      primaryColor: true,
       mapImageUrl: true,
-      mapImageWidth: true,
-      mapImageHeight: true,
       mapDescription: true,
-      websiteUrl: true,
     },
   })
 
@@ -93,7 +88,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           name: true,
           acronym: true,
           logoUrl: true,
-          primaryColor: true,
           city: true,
           state: true,
           _count: { select: { activities: true } },
@@ -161,7 +155,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           ...publicCategorySelect,
           _count: { select: { activities: { where: { activity: mappedActivity } } } },
         },
-        orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { position: 'asc' }, { name: 'asc' }],
+        orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { name: 'asc' }],
       })
 
       return {
@@ -236,7 +230,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           summary: true,
           kind: true,
           status: true,
-          coverImageUrl: true,
           locationLabel: true,
           mapX: true,
           mapY: true,
@@ -297,7 +290,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           description: true,
           kind: true,
           status: true,
-          coverImageUrl: true,
           locationLabel: true,
           mapX: true,
           mapY: true,
@@ -307,7 +299,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           updatedAt: true,
           responsibles: {
             orderBy: { user: { name: 'asc' } },
-            include: { user: { select: { name: true, avatarUrl: true } } },
+            include: { user: { select: { name: true } } },
           },
           categories: { include: { category: { select: publicCategorySelect } } },
           metrics: {
@@ -316,7 +308,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
               id: true,
               key: true,
               label: true,
-              description: true,
               unit: true,
               valueType: true,
               aggregation: true,

@@ -20,7 +20,6 @@ const createCategorySchema = z.object({
   description: z.string().max(500).optional().nullable(),
   colorHex: hexColorSchema.default('#0f766e'),
   iconUrl: z.string().min(1).max(500),
-  position: z.coerce.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
 })
 
@@ -46,7 +45,6 @@ const categorySelect = {
   sdgNumber: true,
   isSystem: true,
   isActive: true,
-  position: true,
   createdAt: true,
   updatedAt: true,
   _count: { select: { activities: true } },
@@ -92,7 +90,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
           ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
         },
         select: categorySelect,
-        orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { position: 'asc' }, { name: 'asc' }],
+        orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { name: 'asc' }],
       })
 
       return { data }
