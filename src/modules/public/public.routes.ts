@@ -108,7 +108,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getPublicUniversity',
         summary: 'Perfil público e mapa do campus de uma universidade',
         description:
-          'Devolve identidade visual e a imagem do mapa do campus com as dimensões originais, usadas para posicionar os pins. Universidades inativas devolvem 404.',
+          'Devolve o logo e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.',
         params: universityParamsSchema,
         response: {
           200: publicUniversitySchema,
@@ -261,7 +261,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getPublicActivity',
         summary: 'Detalhe público de uma atividade',
         description:
-          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
+          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
         params: activityParamsSchema,
         response: {
           200: z.object({

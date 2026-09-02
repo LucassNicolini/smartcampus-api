@@ -42,7 +42,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getUploadConfig',
         summary: 'Informa se o armazenamento de imagens está configurado',
         description:
-          'Enquanto as variáveis R2_* não estiverem preenchidas no .env, enabled vem false e o front esconde os campos de upload, seguindo com URLs informadas manualmente.',
+          'O upload está sempre disponível: com as variáveis R2_* preenchidas storage vem como r2 e os arquivos vão para o bucket; sem elas storage vem como local e os arquivos são gravados na pasta UPLOAD_DIR e servidos em /uploads. O campo maxSize é o tamanho máximo aceito em bytes.',
         security: [{ bearerAuth: [] }],
         response: {
           200: uploadConfigSchema,
@@ -114,8 +114,16 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
         throw new AppError('Image is larger than the allowed size', 413, 'PAYLOAD_TOO_LARGE')
       }
 
-      const scope = request.auth!.universityId ?? undefined
-      const key = buildObjectKey(target.data, file.filename, scope)
+      const universityId = request.auth!.universityId
+
+      const university = universityId
+        ? await prisma.university.findUnique({
+            where: { id: universityId },
+            select: { slug: true },
+          })
+        : null
+
+      const key = buildObjectKey(target.data, file.filename, university?.slug)
       const stored = await uploadObject({ key, contentType: contentType.data, body })
 
       return reply.status(201).send({
@@ -139,7 +147,7 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
         summary: 'Gera uma URL pré-assinada para enviar uma imagem ao bucket R2',
         description: `O arquivo vai direto do navegador para o bucket, sem passar pela API:
 
-1. Chame esta rota com o destino (\`university-map\`, \`university-logo\`, \`university-login-image\`, \`university-favicon\`, \`category-icon\` ou \`activity-cover\`), o nome do arquivo e o content-type.
+1. Chame esta rota com o destino (\`university-map\`, \`university-logo\` ou \`category-icon\`), o nome do arquivo e o content-type.
 2. Envie o arquivo com \`PUT\` para a \`uploadUrl\` devolvida, usando o mesmo content-type.
 3. Salve a \`publicUrl\` no cadastro correspondente (por exemplo em PUT /universities/current/map).
 

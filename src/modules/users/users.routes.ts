@@ -18,7 +18,7 @@ import {
 const roleSchema = z.enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'])
 
 const createUserSchema = z.object({
-  name: z.string().min(3).max(160),
+  name: z.string().min(3).max(50),
   email: z.string().email(),
   password: z.string().min(8).max(72),
   role: roleSchema.default('ACTION_MANAGER'),
@@ -66,7 +66,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listUsers',
         summary: 'Lista os usuários da universidade atual',
         description:
-          'Aceita busca por nome, e-mail ou cargo, além de filtros por perfil e situação. Nunca devolve o hash da senha.',
+          'Aceita busca por nome ou e-mail, além de filtros por perfil e situação. Nunca devolve o hash da senha.',
         querystring: listQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -197,7 +197,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateUser',
         summary: 'Atualiza um usuário da universidade atual',
         description:
-          'Todos os campos são opcionais. Enviar password troca a senha; omitir mantém a atual. Requer UNIVERSITY_ADMIN.',
+          'Todos os campos são opcionais. Enviar password troca a senha; omitir mantém a atual. O próprio usuário logado não pode se inativar nem mudar o próprio perfil, para não perder o acesso. Requer UNIVERSITY_ADMIN.',
         params: idParamsSchema,
         body: updateUserSchema,
         security: [{ bearerAuth: [] }],
@@ -212,7 +212,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
 
       const current = await prisma.user.findFirst({
         where: { id: request.params.id, universityId },
-        select: { id: true },
+        select: { id: true, role: true },
       })
 
       if (!current) throw new NotFoundError('User')
@@ -221,6 +221,15 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
 
       if (role === 'SUPER_ADMIN' && request.auth!.role !== 'SUPER_ADMIN') {
         throw new ForbiddenError('Only a super administrator can grant this role')
+      }
+
+      if (current.id === request.auth!.userId) {
+        if (rest.isActive === false) {
+          throw new ForbiddenError('You cannot deactivate your own account')
+        }
+        if (role && role !== current.role) {
+          throw new ForbiddenError('You cannot change your own role')
+        }
       }
 
       if (email) {

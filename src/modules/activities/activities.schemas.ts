@@ -15,8 +15,7 @@ export const activityMetricInputSchema = z.object({
     .max(60)
     .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens')
     .optional(),
-  label: z.string().min(2).max(120),
-  description: z.string().max(500).optional().nullable(),
+  label: z.string().min(2).max(50),
   unit: z.string().max(30).optional().nullable(),
   valueType: metricValueTypeSchema.default('NUMBER'),
   aggregation: metricAggregationSchema.default('SUM'),
@@ -27,12 +26,12 @@ export const activityMetricInputSchema = z.object({
 })
 
 export const createActivitySchema = z.object({
-  title: z.string().min(3).max(180),
-  summary: z.string().max(280).optional().nullable(),
-  description: z.string().max(5000).optional().nullable(),
+  title: z.string().min(3).max(50),
+  summary: z.string().max(400).optional().nullable(),
+  description: z.string().max(400).optional().nullable(),
   kind: activityKindSchema.default('PROJECT'),
   status: activityStatusSchema.default('ACTIVE'),
-  locationLabel: z.string().max(180).optional().nullable(),
+  locationLabel: z.string().max(50).optional().nullable(),
   mapX: z.coerce.number().min(0).max(100).optional().nullable(),
   mapY: z.coerce.number().min(0).max(100).optional().nullable(),
   startDate: z.coerce.date().optional().nullable(),
@@ -57,7 +56,7 @@ export const updateActivitySchema = createActivitySchema
 export const locationSchema = z.object({
   mapX: z.coerce.number().min(0).max(100),
   mapY: z.coerce.number().min(0).max(100),
-  locationLabel: z.string().max(180).optional().nullable(),
+  locationLabel: z.string().max(50).optional().nullable(),
 })
 
 export const listActivitiesQuerySchema = paginationSchema.extend({

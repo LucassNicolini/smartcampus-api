@@ -11,7 +11,7 @@ import { ingestTokenCreatedSchema, ingestTokenSchema } from '../../schemas/entit
 import { collection, errorResponses, tenantErrors } from '../../schemas/responses.js'
 
 const createTokenSchema = z.object({
-  name: z.string().min(3).max(120),
+  name: z.string().min(3).max(50),
   activityId: z.string().uuid().optional().nullable(),
 })
 

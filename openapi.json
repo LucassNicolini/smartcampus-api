@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Smart Campus API",
-    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e os registros delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade (e os registros deles) |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (com os registros e as medições delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3333/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
+    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e os registros delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade (e os registros deles) |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (com os registros e as medições delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3334/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
     "version": "0.1.0",
     "contact": {
       "name": "Smart Campus",
@@ -3498,11 +3498,13 @@
                 "properties": {
                   "currentPassword": {
                     "type": "string",
-                    "minLength": 6
+                    "minLength": 6,
+                    "maxLength": 72
                   },
                   "newPassword": {
                     "type": "string",
-                    "minLength": 8
+                    "minLength": 8,
+                    "maxLength": 72
                   }
                 },
                 "required": [
@@ -3627,7 +3629,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve identidade visual e a imagem do mapa do campus com as dimensões originais, usadas para posicionar os pins. Universidades inativas devolvem 404.",
+        "description": "Devolve o logo e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.",
         "parameters": [
           {
             "schema": {
@@ -3853,7 +3855,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas nome e cargo). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
+        "description": "Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
         "parameters": [
           {
             "schema": {
@@ -4234,7 +4236,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 160
+                    "maxLength": 80
                   },
                   "acronym": {
                     "type": "string",
@@ -4243,12 +4245,12 @@
                   },
                   "city": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "state": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "timezone": {
@@ -4272,7 +4274,7 @@
                   },
                   "mapDescription": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "isActive": {
@@ -4289,7 +4291,7 @@
                       "name": {
                         "type": "string",
                         "minLength": 3,
-                        "maxLength": 160
+                        "maxLength": 80
                       },
                       "email": {
                         "type": "string",
@@ -4457,7 +4459,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Atualiza os dados institucionais, o logo, as cores e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
+        "description": "Atualiza os dados institucionais, o logo e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4468,7 +4470,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 160
+                    "maxLength": 80
                   },
                   "acronym": {
                     "type": "string",
@@ -4477,12 +4479,12 @@
                   },
                   "city": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "state": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "timezone": {
@@ -4506,7 +4508,7 @@
                   },
                   "mapDescription": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "isActive": {
@@ -4594,7 +4596,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Grava a imagem usada para marcar e exibir os pins das atividades. Informe a largura e a altura originais para que a proporção do mapa seja respeitada no front (as coordenadas dos pins são percentuais e continuam válidas). Requer UNIVERSITY_ADMIN.",
+        "description": "Grava a imagem usada para marcar e exibir os pins das atividades. A proporção do mapa é lida da própria imagem no front e as coordenadas dos pins são percentuais, então trocar a imagem mantém as marcações válidas. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4608,7 +4610,7 @@
                   },
                   "mapDescription": {
                     "type": "string",
-                    "maxLength": 500
+                    "maxLength": 400
                   }
                 },
                 "required": [
@@ -4860,7 +4862,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 160
+                    "maxLength": 80
                   },
                   "acronym": {
                     "type": "string",
@@ -4869,12 +4871,12 @@
                   },
                   "city": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "state": {
                     "type": "string",
-                    "maxLength": 120,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "timezone": {
@@ -4898,7 +4900,7 @@
                   },
                   "mapDescription": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "isActive": {
@@ -4997,7 +4999,7 @@
         "tags": [
           "users"
         ],
-        "description": "Aceita busca por nome, e-mail ou cargo, além de filtros por perfil e situação. Nunca devolve o hash da senha.",
+        "description": "Aceita busca por nome ou e-mail, além de filtros por perfil e situação. Nunca devolve o hash da senha.",
         "parameters": [
           {
             "schema": {
@@ -5137,7 +5139,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 160
+                    "maxLength": 50
                   },
                   "email": {
                     "type": "string",
@@ -5325,7 +5327,7 @@
         "tags": [
           "users"
         ],
-        "description": "Todos os campos são opcionais. Enviar password troca a senha; omitir mantém a atual. Requer UNIVERSITY_ADMIN.",
+        "description": "Todos os campos são opcionais. Enviar password troca a senha; omitir mantém a atual. O próprio usuário logado não pode se inativar nem mudar o próprio perfil, para não perder o acesso. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5336,7 +5338,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 160
+                    "maxLength": 50
                   },
                   "email": {
                     "type": "string",
@@ -5568,7 +5570,7 @@
         "tags": [
           "categories"
         ],
-        "description": "A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
+        "description": "A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5579,11 +5581,11 @@
                   "name": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
+                    "maxLength": 50
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "colorHex": {
@@ -5773,11 +5775,11 @@
                   "name": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
+                    "maxLength": 50
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "colorHex": {
@@ -6103,16 +6105,16 @@
                   "title": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 180
+                    "maxLength": 50
                   },
                   "summary": {
                     "type": "string",
-                    "maxLength": 280,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 5000,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "kind": {
@@ -6135,7 +6137,7 @@
                   },
                   "locationLabel": {
                     "type": "string",
-                    "maxLength": 180,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "mapX": {
@@ -6201,12 +6203,7 @@
                         "label": {
                           "type": "string",
                           "minLength": 2,
-                          "maxLength": 120
-                        },
-                        "description": {
-                          "type": "string",
-                          "maxLength": 500,
-                          "nullable": true
+                          "maxLength": 50
                         },
                         "unit": {
                           "type": "string",
@@ -6627,16 +6624,16 @@
                   "title": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 180
+                    "maxLength": 50
                   },
                   "summary": {
                     "type": "string",
-                    "maxLength": 280,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 5000,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "kind": {
@@ -6659,7 +6656,7 @@
                   },
                   "locationLabel": {
                     "type": "string",
-                    "maxLength": 180,
+                    "maxLength": 50,
                     "nullable": true
                   },
                   "mapX": {
@@ -6930,7 +6927,7 @@
                   },
                   "locationLabel": {
                     "type": "string",
-                    "maxLength": 180,
+                    "maxLength": 50,
                     "nullable": true
                   }
                 },
@@ -7157,7 +7154,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "O nome não pode repetir outro tipo já cadastrado na universidade. O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7168,11 +7165,11 @@
                   "name": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
+                    "maxLength": 50
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "unit": {
@@ -7215,10 +7212,6 @@
                     "type": "string",
                     "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
                     "default": "#0f766e"
-                  },
-                  "isActive": {
-                    "type": "boolean",
-                    "default": true
                   }
                 },
                 "required": [
@@ -7384,11 +7377,11 @@
                   "name": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
+                    "maxLength": 50
                   },
                   "description": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "unit": {
@@ -7431,10 +7424,6 @@
                     "type": "string",
                     "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
                     "default": "#0f766e"
-                  },
-                  "isActive": {
-                    "type": "boolean",
-                    "default": true
                   }
                 },
                 "additionalProperties": false
@@ -7639,12 +7628,7 @@
                   "label": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "nullable": true
+                    "maxLength": 50
                   },
                   "unit": {
                     "type": "string",
@@ -7792,7 +7776,7 @@
         "tags": [
           "metrics"
         ],
-        "description": "Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. O tipo do valor só pode mudar enquanto a medição não tiver registros gravados. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7809,12 +7793,7 @@
                   "label": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "nullable": true
+                    "maxLength": 50
                   },
                   "unit": {
                     "type": "string",
@@ -8159,7 +8138,7 @@
                   },
                   "note": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "activityId": {
@@ -8203,7 +8182,7 @@
                         },
                         "note": {
                           "type": "string",
-                          "maxLength": 500,
+                          "maxLength": 400,
                           "nullable": true
                         }
                       },
@@ -8336,7 +8315,7 @@
                   },
                   "note": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   }
                 },
@@ -8468,7 +8447,7 @@
                   },
                   "note": {
                     "type": "string",
-                    "maxLength": 500,
+                    "maxLength": 400,
                     "nullable": true
                   },
                   "activityId": {
@@ -8512,7 +8491,7 @@
                         },
                         "note": {
                           "type": "string",
-                          "maxLength": 500,
+                          "maxLength": 400,
                           "nullable": true
                         }
                       },
@@ -8687,7 +8666,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "Enquanto as variáveis R2_* não estiverem preenchidas no .env, enabled vem false e o front esconde os campos de upload, seguindo com URLs informadas manualmente.",
+        "description": "O upload está sempre disponível: com as variáveis R2_* preenchidas storage vem como r2 e os arquivos vão para o bucket; sem elas storage vem como local e os arquivos são gravados na pasta UPLOAD_DIR e servidos em /uploads. O campo maxSize é o tamanho máximo aceito em bytes.",
         "security": [
           {
             "bearerAuth": []
@@ -8811,7 +8790,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo`, `university-login-image`, `university-favicon`, `category-icon` ou `activity-cover`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
+        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo` ou `category-icon`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9114,7 +9093,7 @@
                   "name": {
                     "type": "string",
                     "minLength": 3,
-                    "maxLength": 120
+                    "maxLength": 50
                   },
                   "activityId": {
                     "type": "string",
@@ -9297,7 +9276,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:3333",
+      "url": "http://localhost:3334",
       "description": "Ambiente local"
     },
     {

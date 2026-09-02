@@ -13,7 +13,11 @@ import {
 import { collection, errorResponses, paginated, tenantErrors } from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
 import { assertRoleCanManageActivity } from '../activities/activities.service.js'
-import { createActivityRecords, findActivityForScope } from './records.service.js'
+import {
+  buildValueColumns,
+  createActivityRecords,
+  findActivityForScope,
+} from './records.service.js'
 
 const valueSchema = z.union([z.number(), z.string(), z.boolean()])
 
@@ -22,7 +26,7 @@ const recordItemBaseSchema = z.object({
   metricKey: z.string().min(1).max(60).optional(),
   value: valueSchema,
   recordedAt: z.coerce.date().optional(),
-  note: z.string().max(500).optional().nullable(),
+  note: z.string().max(400).optional().nullable(),
 })
 
 const recordItemSchema = recordItemBaseSchema.refine(
@@ -44,7 +48,7 @@ const createRecordSchema = recordItemBaseSchema
 const updateRecordSchema = z.object({
   value: valueSchema.optional(),
   recordedAt: z.coerce.date().optional(),
-  note: z.string().max(500).optional().nullable(),
+  note: z.string().max(400).optional().nullable(),
 })
 
 const listRecordsQuerySchema = paginationSchema.extend({
@@ -204,7 +208,7 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
 
       const current = await prisma.activityRecord.findFirst({
         where: { id: request.params.id, activity: { universityId } },
-        include: { metric: { select: { valueType: true } } },
+        include: { metric: { select: { id: true, key: true, label: true, valueType: true } } },
       })
 
       if (!current) throw new NotFoundError('Record')
@@ -213,14 +217,7 @@ export async function recordsRoutes(app: FastifyInstance): Promise<void> {
 
       const { value, ...rest } = request.body
 
-      const valueColumns =
-        value === undefined
-          ? {}
-          : current.metric.valueType === 'BOOLEAN'
-            ? { boolValue: Boolean(value), numericValue: value ? 1 : 0 }
-            : current.metric.valueType === 'TEXT'
-              ? { textValue: String(value) }
-              : { numericValue: Number(value) }
+      const valueColumns = value === undefined ? {} : buildValueColumns(current.metric, value)
 
       const record = await prisma.activityRecord.update({
         where: { id: current.id },

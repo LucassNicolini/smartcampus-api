@@ -140,7 +140,6 @@ export async function resolveMetricsInput(
     return {
       key,
       label,
-      description: metric.description ?? template?.description ?? null,
       unit: metric.unit ?? template?.unit ?? null,
       valueType: metric.valueType ?? template?.valueType ?? 'NUMBER',
       aggregation: metric.aggregation ?? template?.aggregation ?? 'SUM',

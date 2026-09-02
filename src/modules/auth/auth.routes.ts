@@ -15,8 +15,8 @@ const loginBodySchema = z.object({
 })
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(6),
-  newPassword: z.string().min(8),
+  currentPassword: z.string().min(6).max(72),
+  newPassword: z.string().min(8).max(72),
 })
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {

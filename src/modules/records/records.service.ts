@@ -11,9 +11,9 @@ export type RecordValueInput = {
   note?: string | null
 }
 
-type ResolvedMetric = Pick<ActivityMetric, 'id' | 'key' | 'valueType' | 'label'>
+export type ResolvedMetric = Pick<ActivityMetric, 'id' | 'key' | 'valueType' | 'label'>
 
-function buildValueColumns(metric: ResolvedMetric, value: number | string | boolean) {
+export function buildValueColumns(metric: ResolvedMetric, value: number | string | boolean) {
   if (metric.valueType === 'BOOLEAN') {
     const parsed =
       typeof value === 'boolean'

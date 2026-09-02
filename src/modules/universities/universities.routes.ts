@@ -2,10 +2,10 @@ import type { Prisma } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
+import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { hashPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
-import { buildUniqueSlug } from '../../lib/slug.js'
+import { buildUniqueSlug, slugify } from '../../lib/slug.js'
 import { universitySchema, universityWithCountsSchema } from '../../schemas/entities.js'
 import {
   errorResponses,
@@ -24,15 +24,15 @@ import { publish } from '../../ws/hub.js'
 import { defaultMetricTemplates } from '../metrics/default-templates.js'
 
 const universityBaseSchema = z.object({
-  name: z.string().min(3).max(160),
+  name: z.string().min(3).max(80),
   acronym: z.string().max(20).optional().nullable(),
-  city: z.string().max(120).optional().nullable(),
-  state: z.string().max(120).optional().nullable(),
+  city: z.string().max(50).optional().nullable(),
+  state: z.string().max(50).optional().nullable(),
   timezone: z.string().max(60).optional(),
   contactEmail: z.string().email().optional().nullable(),
   logoUrl: z.string().max(500).optional().nullable(),
   mapImageUrl: z.string().max(500).optional().nullable(),
-  mapDescription: z.string().max(500).optional().nullable(),
+  mapDescription: z.string().max(400).optional().nullable(),
   isActive: z.boolean().optional(),
 })
 
@@ -40,7 +40,7 @@ const createUniversitySchema = universityBaseSchema.extend({
   slug: z.string().min(2).max(80).optional(),
   admin: z
     .object({
-      name: z.string().min(3).max(160),
+      name: z.string().min(3).max(80),
       email: z.string().email(),
       password: z.string().min(8),
     })
@@ -59,19 +59,12 @@ const listQuerySchema = paginationSchema.extend({
 
 const mapSchema = z.object({
   mapImageUrl: z.string().max(500),
-  mapDescription: z.string().max(500).optional(),
+  mapDescription: z.string().max(400).optional(),
 })
 
 const universityWithCountsInclude = {
   _count: { select: { activities: true, users: true, categories: true } },
 } satisfies Prisma.UniversityInclude
-
-async function seedMetricTemplates(universityId: string): Promise<void> {
-  await prisma.metricTemplate.createMany({
-    data: defaultMetricTemplates.map((template) => ({ ...template, universityId })),
-    skipDuplicates: true,
-  })
-}
 
 export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
   const typed = app.withTypeProvider<ZodTypeProvider>()
@@ -189,32 +182,39 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         return Boolean(found)
       })
 
-      const created = await prisma.university.create({ data: { ...data, slug: uniqueSlug } })
+      const adminEmail = admin?.email.toLowerCase()
+      const adminPasswordHash = admin ? await hashPassword(admin.password) : null
 
-      await seedMetricTemplates(created.id)
-
-      if (admin) {
-        const adminSlug = await buildUniqueSlug(admin.name, async (candidate) => {
-          const found = await prisma.user.findFirst({
-            where: { universityId: created.id, slug: candidate },
-          })
-          return Boolean(found)
-        })
-
-        await prisma.user.create({
-          data: {
-            universityId: created.id,
-            slug: adminSlug,
-            name: admin.name,
-            email: admin.email.toLowerCase(),
-            passwordHash: await hashPassword(admin.password),
-            role: 'UNIVERSITY_ADMIN',
-          },
-        })
+      if (adminEmail) {
+        const taken = await prisma.user.findUnique({ where: { email: adminEmail } })
+        if (taken) throw new ConflictError('This email is already in use')
       }
 
-      const university = await prisma.university.findUniqueOrThrow({
-        where: { id: created.id },
+      const university = await prisma.$transaction(async (tx) => {
+        const record = await tx.university.create({ data: { ...data, slug: uniqueSlug } })
+
+        await tx.metricTemplate.createMany({
+          data: defaultMetricTemplates.map((template) => ({
+            ...template,
+            universityId: record.id,
+          })),
+          skipDuplicates: true,
+        })
+
+        if (admin && adminEmail && adminPasswordHash) {
+          await tx.user.create({
+            data: {
+              universityId: record.id,
+              slug: slugify(admin.name),
+              name: admin.name,
+              email: adminEmail,
+              passwordHash: adminPasswordHash,
+              role: 'UNIVERSITY_ADMIN',
+            },
+          })
+        }
+
+        return record
       })
 
       return reply.status(201).send(university)
@@ -230,7 +230,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateCurrentUniversity',
         summary: 'Atualiza a universidade da sessão',
         description:
-          'Atualiza os dados institucionais, o logo, as cores e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
+          'Atualiza os dados institucionais, o logo e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
         body: updateUniversitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -262,7 +262,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'setCurrentUniversityMap',
         summary: 'Define a imagem do mapa do campus',
         description:
-          'Grava a imagem usada para marcar e exibir os pins das atividades. Informe a largura e a altura originais para que a proporção do mapa seja respeitada no front (as coordenadas dos pins são percentuais e continuam válidas). Requer UNIVERSITY_ADMIN.',
+          'Grava a imagem usada para marcar e exibir os pins das atividades. A proporção do mapa é lida da própria imagem no front e as coordenadas dos pins são percentuais, então trocar a imagem mantém as marcações válidas. Requer UNIVERSITY_ADMIN.',
         body: mapSchema,
         security: [{ bearerAuth: [] }],
         response: {

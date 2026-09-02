@@ -43,6 +43,14 @@ import {
   serializeActivity,
 } from './activities.service.js'
 
+function csvCell(value: string | number | boolean | null | undefined): string {
+  if (value === null || value === undefined) return ''
+
+  const text = String(value)
+
+  return /["\n\r,;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
+
 function buildOrderBy(
   sort: 'recent' | 'title' | 'records',
 ): Prisma.ActivityOrderByWithRelationInput {
@@ -518,20 +526,22 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         [
           record.recordedAt.toISOString(),
           record.metric.key,
-          JSON.stringify(record.metric.label),
-          record.metric.unit ?? '',
-          record.numericValue ?? '',
-          record.textValue ? JSON.stringify(record.textValue) : '',
-          record.boolValue === null ? '' : String(record.boolValue),
+          record.metric.label,
+          record.metric.unit,
+          record.numericValue,
+          record.textValue,
+          record.boolValue,
           record.source,
-          record.note ? JSON.stringify(record.note) : '',
-        ].join(','),
+          record.note,
+        ]
+          .map(csvCell)
+          .join(','),
       )
 
       reply.header('content-type', 'text/csv; charset=utf-8')
       reply.header('content-disposition', `attachment; filename="${activity.slug}-records.csv"`)
 
-      return [header, ...lines].join('\n')
+      return `\ufeff${[header, ...lines].join('\r\n')}`
     },
   )
 }

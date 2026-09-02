@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { NotFoundError } from '../../lib/errors.js'
+import { ConflictError, NotFoundError, UnprocessableError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { assertRoleCanManageActivity } from '../activities/activities.service.js'
 import { buildUniqueSlug, slugify } from '../../lib/slug.js'
@@ -29,17 +29,33 @@ import { resolveMetricsInput } from '../activities/activities.service.js'
 import { defaultMetricTemplates } from './default-templates.js'
 
 const templateBodySchema = z.object({
-  name: z.string().min(2).max(120),
-  description: z.string().max(500).optional().nullable(),
+  name: z.string().min(2).max(50),
+  description: z.string().max(400).optional().nullable(),
   unit: z.string().max(30).optional().nullable(),
   valueType: metricValueTypeSchema.default('NUMBER'),
   aggregation: metricAggregationSchema.default('SUM'),
   chartType: metricChartTypeSchema.default('LINE'),
   colorHex: hexColorSchema.default('#0f766e'),
-  isActive: z.boolean().default(true),
 })
 
 const activityParamsSchema = z.object({ activityId: z.string().uuid() })
+
+async function assertTemplateNameAvailable(
+  universityId: string,
+  name: string,
+  ignoreId?: string,
+): Promise<void> {
+  const duplicated = await prisma.metricTemplate.findFirst({
+    where: {
+      universityId,
+      name: { equals: name, mode: 'insensitive' },
+      ...(ignoreId ? { id: { not: ignoreId } } : {}),
+    },
+    select: { id: true },
+  })
+
+  if (duplicated) throw new ConflictError('There is already a measurement type with this name')
+}
 
 const updateMetricSchema = activityMetricInputSchema.partial().omit({ templateId: true })
 
@@ -92,7 +108,7 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'createMetricTemplate',
         summary: 'Cria um tipo de medição no catálogo',
         description:
-          'O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
+          'O nome não pode repetir outro tipo já cadastrado na universidade. O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         body: templateBodySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -103,6 +119,8 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const universityId = request.tenantId()
+
+      await assertTemplateNameAvailable(universityId, request.body.name)
 
       const slug = await buildUniqueSlug(request.body.name, async (candidate) => {
         const found = await prisma.metricTemplate.findFirst({
@@ -178,6 +196,10 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!current) throw new NotFoundError('Measurement type')
+
+      if (request.body.name) {
+        await assertTemplateNameAvailable(universityId, request.body.name, current.id)
+      }
 
       return prisma.metricTemplate.update({ where: { id: current.id }, data: request.body })
     },
@@ -293,7 +315,7 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateActivityMetric',
         summary: 'Atualiza a configuração de uma medição da atividade',
         description:
-          'Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
+          'Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. O tipo do valor só pode mudar enquanto a medição não tiver registros gravados. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: updateMetricSchema,
         security: [{ bearerAuth: [] }],
@@ -308,10 +330,25 @@ export async function metricsRoutes(app: FastifyInstance): Promise<void> {
 
       const current = await prisma.activityMetric.findFirst({
         where: { id: request.params.id, activity: { universityId } },
-        select: { id: true, activityId: true },
+        select: {
+          id: true,
+          activityId: true,
+          valueType: true,
+          _count: { select: { records: true } },
+        },
       })
 
       if (!current) throw new NotFoundError('Activity measurement')
+
+      if (
+        request.body.valueType &&
+        request.body.valueType !== current.valueType &&
+        current._count.records > 0
+      ) {
+        throw new UnprocessableError(
+          'This measurement already has records, so the value type cannot be changed',
+        )
+      }
 
       await assertRoleCanManageActivity(request.auth!.role, current.activityId)
 

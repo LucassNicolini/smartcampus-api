@@ -125,9 +125,9 @@ SELECT
 FROM "University" universidade
 CROSS JOIN (
   VALUES
-    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'UNIVERSITY_ADMIN'),
-    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'PROJECT_MANAGER'),
-    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$duibj0lo/hgdtzk/qXvbOOBSm8mhF3QTKXTz3MeAnrAeQrGuDc0f6', 'ACTION_MANAGER')
+    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'UNIVERSITY_ADMIN'),
+    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'PROJECT_MANAGER'),
+    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'ACTION_MANAGER')
 ) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = 'smart-campus'
 ON CONFLICT (email) DO UPDATE SET

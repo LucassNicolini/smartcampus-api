@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
-import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
+import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { hexColorSchema, idParamsSchema } from '../../schemas/common.js'
@@ -16,8 +16,8 @@ import {
 import { publish } from '../../ws/hub.js'
 
 const createCategorySchema = z.object({
-  name: z.string().min(2).max(120),
-  description: z.string().max(500).optional().nullable(),
+  name: z.string().min(2).max(50),
+  description: z.string().max(400).optional().nullable(),
   colorHex: hexColorSchema.default('#0f766e'),
   iconUrl: z.string().min(1).max(500),
   isActive: z.boolean().default(true),
@@ -33,6 +33,23 @@ const listQuerySchema = z.object({
     .optional()
     .transform((value) => (value === undefined ? undefined : value === 'true')),
 })
+
+async function assertCategoryNameAvailable(
+  universityId: string,
+  name: string,
+  ignoreId?: string,
+): Promise<void> {
+  const duplicated = await prisma.category.findFirst({
+    where: {
+      name: { equals: name, mode: 'insensitive' },
+      OR: [{ universityId }, { universityId: null, isSystem: true }],
+      ...(ignoreId ? { id: { not: ignoreId } } : {}),
+    },
+    select: { id: true },
+  })
+
+  if (duplicated) throw new ConflictError('There is already a category with this name')
+}
 
 const categorySelect = {
   id: true,
@@ -140,7 +157,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'createCategory',
         summary: 'Cria uma categoria própria da universidade',
         description:
-          'A imagem vetorial (iconUrl) é obrigatória: informe uma URL do bucket R2 ou um caminho servido pelo front. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.',
+          'A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.',
         body: createCategorySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -151,6 +168,8 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const universityId = request.tenantId()
+
+      await assertCategoryNameAvailable(universityId, request.body.name)
 
       const slug = await buildUniqueSlug(request.body.name, async (candidate) => {
         const found = await prisma.category.findFirst({ where: { universityId, slug: candidate } })
@@ -198,6 +217,10 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
       if (!current) throw new NotFoundError('Category')
       if (current.isSystem || current.universityId !== universityId) {
         throw new ForbiddenError('Default SDG categories cannot be changed')
+      }
+
+      if (request.body.name) {
+        await assertCategoryNameAvailable(universityId, request.body.name, current.id)
       }
 
       const category = await prisma.category.update({

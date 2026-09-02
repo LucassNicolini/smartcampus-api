@@ -10,7 +10,7 @@ Cada universidade é um tenant isolado: todo dado consultado ou gravado é filtr
 | ------------- | ----------------------------------------------------------------- |
 | HTTP          | Fastify 5                                                         |
 | Validação     | Zod + `fastify-type-provider-zod` (valida body/params/query)      |
-| Banco         | PostgreSQL + Prisma ORM                                           |
+| Banco         | PostgreSQL + Prisma ORM 7 (driver adapter `@prisma/adapter-pg`)   |
 | Autenticação  | JWT (`@fastify/jwt`) expirando à meia-noite + hash bcrypt         |
 | Tempo real    | `@fastify/websocket` com canais por universidade e atividade      |
 | Rate limit    | `@fastify/rate-limit` global + limites específicos por rota       |
@@ -28,7 +28,7 @@ npm run db:seed
 npm run dev
 ```
 
-A API sobe em `http://localhost:3333`, a documentação em `http://localhost:3333/docs` e o WebSocket em `ws://localhost:3333/ws`.
+A API sobe na porta do `.env` (`PORT`, hoje `3334`), a documentação em `http://localhost:3334/docs` e o WebSocket em `ws://localhost:3334/ws`. Ao trocar a porta, ajuste também `PUBLIC_URL` (usado nas URLs das imagens gravadas localmente) e o `.env.local` do front.
 
 > O `npm install` desta máquina exige aprovação dos scripts de instalação. Se o Prisma reclamar de engines, rode `npm install-scripts approve @prisma/client prisma @prisma/engines esbuild` e repita o `npm install`.
 
@@ -46,6 +46,14 @@ A API sobe em `http://localhost:3333`, a documentação em `http://localhost:333
 | `npm run db:seed:sql`    | Gera o `prisma/seed.sql` a partir do seed-data |
 | `npm run db:reset`       | Recria o banco e roda o seed                   |
 | `npm run docs:export`    | Gera o `openapi.json` a partir das rotas       |
+
+## Configuração do Prisma
+
+O projeto usa **Prisma 7**, que mudou onde a conexão é declarada:
+
+- o `prisma/schema.prisma` tem só `provider` no bloco `datasource` — a partir do Prisma 7 a propriedade `url` não é mais aceita ali e o editor acusa erro se ela existir;
+- a URL usada pelo CLI (`migrate`, `db push`, `studio`, `seed`) fica no `prisma.config.ts`, em `datasource.url`, lida do `DATABASE_URL`;
+- a aplicação conecta por **driver adapter**: o `src/lib/prisma.ts` cria `new PrismaPg({ connectionString: env.DATABASE_URL })` e passa em `adapter` para o `PrismaClient`. Sem o adapter o cliente do Prisma 7 nem inicializa (`PrismaClient was instantiated without any options`), o que vale também para scripts soltos como o `prisma/seed.ts`.
 
 ## Documentação (OpenAPI)
 
@@ -149,6 +157,35 @@ O usuário não tem campo de cargo: nome, e-mail, perfil e situação bastam.
 
 O seed cria um usuário de cada um dos três primeiros perfis. O `SUPER_ADMIN` permanece disponível
 no sistema para operar várias universidades, mas não é criado automaticamente.
+
+## Limite dos textos
+
+Nomes (título da atividade, nome de pessoa, de categoria, de tipo de medição, de dispositivo e a
+referência do local) aceitam **50 caracteres**; textos livres (resumo e descrição da atividade,
+descrição de categoria e de tipo de medição, observação do registro e descrição do mapa) aceitam
+**400**; o nome da universidade aceita **80**. Passar do limite devolve `422` com o campo apontado.
+
+## Regras de gravação
+
+Além dos perfis, as rotas de escrita aplicam estas regras:
+
+| Regra                                                                                            | Resposta |
+| ------------------------------------------------------------------------------------------------ | -------- |
+| Nome de categoria repetido na universidade (inclui os 17 ODS padrão, sem diferenciar maiúsculas) | `409`    |
+| Nome de tipo de medição repetido na universidade                                                 | `409`    |
+| E-mail de usuário já usado na plataforma                                                         | `409`    |
+| O próprio usuário logado tentando se inativar ou trocar o próprio perfil                         | `403`    |
+| Trocar o tipo do valor (`valueType`) de uma medição que já tem registros                         | `422`    |
+| Valor não numérico em uma medição numérica, tanto ao criar quanto ao corrigir um registro        | `422`    |
+| Categoria dos ODS padrão sendo editada                                                           | `403`    |
+| Gestor de ações mexendo em projeto (e o contrário)                                               | `403`    |
+
+A criação de universidade (`POST /universities`, exclusiva do SUPER_ADMIN) roda em transação: universidade,
+os 12 tipos de medição padrão e o administrador inicial entram juntos, então um e-mail repetido não deixa
+universidade pela metade no banco.
+
+O CSV de `GET /activities/:id/records/export` sai com BOM UTF-8, quebra de linha `CRLF` e campos entre aspas
+quando têm vírgula, ponto e vírgula, aspas ou quebra de linha — abre direto no Excel sem embaralhar colunas.
 
 ## Nada é excluído
 
