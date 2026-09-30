@@ -2,13 +2,7 @@ import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
-import {
-  seedMetricTemplates,
-  seedPassword,
-  seedSdgCategories,
-  seedUniversity,
-  seedUsers,
-} from './seed-data.js'
+import { seedPassword, seedSdgCategories, seedUniversity, seedUsers } from './seed-data.js'
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -104,18 +98,12 @@ async function main(): Promise<void> {
   const categories = await seedCategories()
   const university = await seedInstitution()
 
-  const templates = await prisma.metricTemplate.createMany({
-    data: seedMetricTemplates.map((template) => ({ ...template, universityId: university.id })),
-    skipDuplicates: true,
-  })
-
   await seedTeam(university.id)
 
   console.info('')
   console.info(`Universidade: ${university.name} (${university.slug})`)
   console.info(`Fuso: ${university.timezone}`)
   console.info(`Categorias ODS disponíveis: ${categories}`)
-  console.info(`Tipos de medição criados agora: ${templates.count}`)
   console.info('')
   console.info('Usuários para login (mesma senha para os três):')
 

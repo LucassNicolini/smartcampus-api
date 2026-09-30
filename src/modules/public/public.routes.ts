@@ -6,27 +6,32 @@ import { NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { categoryReferenceFilter, csvListSchema } from '../../schemas/common.js'
 import {
-  activityDashboardSchema,
   publicActivityDetailSchema,
   publicActivityListItemSchema,
-  publicActivityRecordSchema,
   publicCategorySchema,
+  movementSeriesSchema,
+  publicMovementSchema,
   publicUniversityListItemSchema,
   publicUniversitySchema,
 } from '../../schemas/entities.js'
 import { collection, errorResponses } from '../../schemas/responses.js'
-import { buildActivityDashboard } from '../activities/activity-dashboard.js'
-import { dashboardQuerySchema } from '../activities/activities.schemas.js'
-import { serializeActivity } from '../activities/activities.service.js'
+import {
+  serializeActivity,
+  withMovementTotal,
+  withMovementTotals,
+} from '../activities/activities.service.js'
+import { buildMovementSeries } from '../movements/movements.service.js'
 
 const universityParamsSchema = z.object({ university: z.string().min(1) })
 
 const activityParamsSchema = universityParamsSchema.extend({ activity: z.string().min(1) })
 
+const kindQuerySchema = z.enum(['PROJECT', 'ACTION']).optional()
+
 const mapQuerySchema = z.object({
   search: z.string().max(180).optional(),
   categories: csvListSchema,
-  kind: z.enum(['PROJECT', 'ACTION']).optional(),
+  kind: kindQuerySchema,
 })
 
 const publicCategorySelect = {
@@ -128,8 +133,9 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listPublicCategories',
         summary: 'Categorias disponíveis para filtrar o mapa público',
         description:
-          'Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT).',
+          'Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando kind é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.',
         params: universityParamsSchema,
+        querystring: z.object({ kind: kindQuerySchema }),
         response: {
           200: collection(publicCategorySchema),
           ...errorResponses(404, 429),
@@ -139,10 +145,13 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const university = await findUniversityBySlug(request.params.university)
 
+      const { kind } = request.query
+
       const mappedActivity = {
         universityId: university.id,
         isPublic: true,
         status: { not: 'DRAFT' },
+        ...(kind ? { kind } : {}),
       } satisfies Prisma.ActivityWhereInput
 
       const categories = await prisma.category.findMany({
@@ -182,7 +191,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listPublicActivities',
         summary: 'Atividades públicas de uma universidade para o mapa',
         description:
-          'Devolve a universidade e as atividades públicas (isPublic = true e status diferente de DRAFT), com pin, categorias e medições. Filtra por texto e por categorias (ids ou slugs separados por vírgula). Só aparecem atividades da universidade informada na URL.',
+          'Devolve a universidade e as atividades públicas (isPublic = true e status diferente de DRAFT), com pin, categorias, link externo (projetos) e total movimentado (ações). Filtra por texto, tipo e por categorias (ids ou slugs separados por vírgula). Só aparecem atividades da universidade informada na URL.',
         params: universityParamsSchema,
         querystring: mapQuerySchema,
         response: {
@@ -235,19 +244,16 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           mapY: true,
           startDate: true,
           endDate: true,
+          externalUrl: true,
           categories: { include: { category: { select: publicCategorySelect } } },
-          metrics: {
-            orderBy: [{ position: 'asc' }],
-            select: { id: true, key: true, label: true, unit: true, colorHex: true },
-          },
-          _count: { select: { records: true } },
+          _count: { select: { movements: true } },
         },
         orderBy: { title: 'asc' },
       })
 
       return {
         university,
-        data: activities.map(serializeActivity),
+        data: await withMovementTotals(activities.map(serializeActivity)),
       }
     },
   )
@@ -261,7 +267,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getPublicActivity',
         summary: 'Detalhe público de uma atividade',
         description:
-          'Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
+          'Devolve a universidade e a atividade com descrição, categorias, link externo (projetos), total movimentado (ações) e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.',
         params: activityParamsSchema,
         response: {
           200: z.object({
@@ -295,6 +301,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           mapY: true,
           startDate: true,
           endDate: true,
+          externalUrl: true,
           createdAt: true,
           updatedAt: true,
           responsibles: {
@@ -302,44 +309,34 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
             include: { user: { select: { name: true } } },
           },
           categories: { include: { category: { select: publicCategorySelect } } },
-          metrics: {
-            orderBy: [{ position: 'asc' }],
-            select: {
-              id: true,
-              key: true,
-              label: true,
-              unit: true,
-              valueType: true,
-              aggregation: true,
-              chartType: true,
-              colorHex: true,
-              targetValue: true,
-            },
-          },
-          _count: { select: { records: true } },
+          _count: { select: { movements: true } },
         },
       })
 
       if (!activity) throw new NotFoundError('Activity')
 
-      return { university, activity: serializeActivity(activity) }
+      return { university, activity: await withMovementTotal(serializeActivity(activity)) }
     },
   )
 
   typed.get(
-    '/universities/:university/activities/:activity/dashboard',
+    '/universities/:university/activities/:activity/movements',
     {
       config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
       schema: {
         tags: ['public'],
-        operationId: 'getPublicActivityDashboard',
-        summary: 'Dados do dashboard público de uma atividade',
+        operationId: 'listPublicActivityMovements',
+        summary: 'Movimentações públicas de uma ação',
         description:
-          'Mesma consolidação da rota autenticada, sem exigir login. Combine com o canal WebSocket `activity:<id>` (liberado para atividades públicas) para atualizar os gráficos em tempo real.',
+          'Devolve as movimentações da ação, da data mais recente para a mais antiga, a soma de todas as quantidades e a série diária usada nos gráficos. O limite padrão é 50 e o máximo 200. Combine com o canal WebSocket `activity:<id>` para receber movement.created em tempo real.',
         params: activityParamsSchema,
-        querystring: dashboardQuerySchema,
+        querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }),
         response: {
-          200: activityDashboardSchema,
+          200: collection(publicMovementSchema).extend({
+            total: z.number().int().describe('Quantidade de movimentações da ação'),
+            totalQuantity: z.number().describe('Soma das quantidades movimentadas'),
+            series: movementSeriesSchema,
+          }),
           ...errorResponses(404, 429),
         },
       },
@@ -351,6 +348,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         where: {
           universityId: university.id,
           slug: request.params.activity,
+          kind: 'ACTION',
           isPublic: true,
           status: { not: 'DRAFT' },
         },
@@ -359,65 +357,29 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
 
       if (!activity) throw new NotFoundError('Activity')
 
-      return buildActivityDashboard({
-        activityId: activity.id,
-        granularity: request.query.granularity,
-        from: request.query.from,
-        to: request.query.to,
-      })
-    },
-  )
+      const where = { activityId: activity.id }
 
-  typed.get(
-    '/universities/:university/activities/:activity/records',
-    {
-      config: { rateLimit: { max: 240, timeWindow: '1 minute' } },
-      schema: {
-        tags: ['public'],
-        operationId: 'listPublicActivityRecords',
-        summary: 'Últimos registros públicos de uma atividade',
-        description:
-          'Devolve os registros mais recentes, do mais novo para o mais antigo, com a medição correspondente. O limite padrão é 20 e o máximo 100.',
-        params: activityParamsSchema,
-        querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }),
-        response: {
-          200: collection(publicActivityRecordSchema),
-          ...errorResponses(404, 429),
-        },
-      },
-    },
-    async (request) => {
-      const university = await findUniversityBySlug(request.params.university)
+      const [data, summary, series] = await Promise.all([
+        prisma.activityMovement.findMany({
+          where,
+          orderBy: [{ movedAt: 'desc' }, { createdAt: 'desc' }],
+          take: request.query.limit,
+          select: { id: true, name: true, description: true, quantity: true, movedAt: true },
+        }),
+        prisma.activityMovement.aggregate({
+          where,
+          _count: { _all: true },
+          _sum: { quantity: true },
+        }),
+        buildMovementSeries(activity.id),
+      ])
 
-      const activity = await prisma.activity.findFirst({
-        where: {
-          universityId: university.id,
-          slug: request.params.activity,
-          isPublic: true,
-          status: { not: 'DRAFT' },
-        },
-        select: { id: true },
-      })
-
-      if (!activity) throw new NotFoundError('Activity')
-
-      const data = await prisma.activityRecord.findMany({
-        where: { activityId: activity.id },
-        orderBy: { recordedAt: 'desc' },
-        take: request.query.limit,
-        select: {
-          id: true,
-          numericValue: true,
-          textValue: true,
-          boolValue: true,
-          recordedAt: true,
-          source: true,
-          note: true,
-          metric: { select: { id: true, key: true, label: true, unit: true, colorHex: true } },
-        },
-      })
-
-      return { data }
+      return {
+        data,
+        total: summary._count._all,
+        totalQuantity: summary._sum.quantity ?? 0,
+        series,
+      }
     },
   )
 }

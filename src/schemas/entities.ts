@@ -6,31 +6,11 @@ export const userRoleSchema = z
 
 export const activityKindSchema = z
   .enum(['PROJECT', 'ACTION'])
-  .describe('PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual')
+  .describe('PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe')
 
 export const activityStatusSchema = z
   .enum(['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'])
   .describe('Situação da atividade')
-
-export const metricValueTypeSchema = z
-  .enum(['NUMBER', 'INTEGER', 'BOOLEAN', 'TEXT'])
-  .describe('Tipo do valor aceito pela medição')
-
-export const metricAggregationSchema = z
-  .enum(['SUM', 'AVG', 'MIN', 'MAX', 'LAST', 'COUNT'])
-  .describe('Como os registros da medição são consolidados no dashboard')
-
-export const metricChartTypeSchema = z
-  .enum(['LINE', 'BAR', 'AREA'])
-  .describe('Tipo de gráfico sugerido para a medição')
-
-export const recordSourceSchema = z
-  .enum(['MANUAL', 'DEVICE', 'IMPORT'])
-  .describe('Origem do registro')
-
-export const granularitySchema = z
-  .enum(['hour', 'day', 'week', 'month'])
-  .describe('Agrupamento das séries temporais')
 
 const dateTime = z.date().describe('Data e hora em ISO 8601')
 const nullableDateTime = z.date().nullable()
@@ -126,53 +106,14 @@ export const categoryMiniSchema = z
 
 export const publicCategorySchema = categoryChipSchema
   .extend({
-    total: z.number().int().describe('Atividades públicas da universidade nesta categoria'),
+    total: z
+      .number()
+      .int()
+      .describe(
+        'Atividades públicas da universidade nesta categoria (do tipo filtrado, quando informado)',
+      ),
   })
   .describe('Categoria disponível para filtrar o mapa público')
-
-export const metricTemplateSchema = z
-  .object({
-    id: z.string().uuid(),
-    universityId: z.string().uuid(),
-    slug: z.string().describe('Chave sugerida para a medição nas atividades'),
-    name: z.string(),
-    description: z.string().nullable(),
-    unit: z.string().nullable(),
-    valueType: metricValueTypeSchema,
-    aggregation: metricAggregationSchema,
-    chartType: metricChartTypeSchema,
-    colorHex: z.string(),
-    createdAt: dateTime,
-    updatedAt: dateTime,
-  })
-  .describe('Tipo de medição do catálogo da universidade')
-
-export const metricTemplateWithCountSchema = metricTemplateSchema.extend({
-  _count: z.object({ metrics: z.number().int().describe('Atividades que usam este tipo') }),
-})
-
-export const activityMetricSchema = z
-  .object({
-    id: z.string().uuid(),
-    activityId: z.string().uuid(),
-    templateId: z.string().uuid().nullable(),
-    key: z.string().describe('Chave usada pelos dispositivos ao enviar registros'),
-    label: z.string(),
-    unit: z.string().nullable(),
-    valueType: metricValueTypeSchema,
-    aggregation: metricAggregationSchema,
-    chartType: metricChartTypeSchema,
-    colorHex: z.string(),
-    targetValue: z.number().nullable().describe('Meta exibida nos gráficos'),
-    position: z.number().int(),
-    createdAt: dateTime,
-    updatedAt: dateTime,
-  })
-  .describe('Medição configurada em uma atividade')
-
-export const activityMetricWithCountSchema = activityMetricSchema.extend({
-  _count: z.object({ records: z.number().int() }),
-})
 
 const activityBaseSchema = z.object({
   id: z.string().uuid(),
@@ -189,6 +130,7 @@ const activityBaseSchema = z.object({
   startDate: nullableDateTime,
   endDate: nullableDateTime,
   isPublic: z.boolean(),
+  externalUrl: z.string().nullable().describe('Link externo do projeto; sempre nulo em ações'),
   createdById: z.string().uuid().nullable(),
   createdAt: dateTime,
   updatedAt: dateTime,
@@ -197,7 +139,6 @@ const activityBaseSchema = z.object({
 export const activityDetailSchema = activityBaseSchema
   .extend({
     categories: z.array(categoryChipSchema),
-    metrics: z.array(activityMetricWithCountSchema),
     responsibles: z
       .array(
         z.object({
@@ -213,14 +154,16 @@ export const activityDetailSchema = activityBaseSchema
       name: z.string(),
       mapImageUrl: z.string().nullable(),
     }),
-    _count: z.object({ records: z.number().int() }),
+    _count: z.object({ movements: z.number().int() }),
+    movementsTotal: z.number().describe('Soma das quantidades movimentadas (0 em projetos)'),
   })
-  .describe('Atividade com categorias, medições e responsáveis')
+  .describe('Atividade com categorias, responsáveis e total movimentado')
 
 export const activitySummarySchema = activityBaseSchema
   .extend({
     categories: z.array(categoryMiniSchema),
-    _count: z.object({ records: z.number().int() }),
+    _count: z.object({ movements: z.number().int() }),
+    movementsTotal: z.number().describe('Soma das quantidades movimentadas (0 em projetos)'),
   })
   .describe('Atividade em formato resumido')
 
@@ -232,6 +175,7 @@ export const activityMapItemSchema = z
     summary: z.string().nullable(),
     kind: activityKindSchema,
     status: activityStatusSchema,
+    externalUrl: z.string().nullable(),
     mapX: z.number().nullable(),
     mapY: z.number().nullable(),
     locationLabel: z.string().nullable(),
@@ -239,94 +183,35 @@ export const activityMapItemSchema = z
   })
   .describe('Atividade posicionada no mapa do campus')
 
-const recordBaseSchema = z.object({
-  id: z.string().uuid(),
-  activityId: z.string().uuid(),
-  metricId: z.string().uuid(),
-  numericValue: z.number().nullable(),
-  textValue: z.string().nullable(),
-  boolValue: z.boolean().nullable(),
-  recordedAt: dateTime,
-  source: recordSourceSchema,
-  note: z.string().nullable(),
-  createdById: z.string().uuid().nullable(),
-  createdAt: dateTime,
-})
-
-export const activityRecordSchema = recordBaseSchema.describe('Registro de uma medição')
-
-export const activityRecordListItemSchema = recordBaseSchema
-  .extend({
-    metric: z.object({
-      id: z.string().uuid(),
-      key: z.string(),
-      label: z.string(),
-      unit: z.string().nullable(),
-      valueType: metricValueTypeSchema,
-    }),
-    activity: z.object({ id: z.string().uuid(), slug: z.string(), title: z.string() }),
+export const movementSchema = z
+  .object({
+    id: z.string().uuid(),
+    activityId: z.string().uuid(),
+    name: z.string(),
+    description: z.string(),
+    quantity: z.number(),
+    movedAt: dateTime.describe('Data em que a ação foi realizada'),
+    createdById: z.string().uuid().nullable(),
+    createdAt: dateTime,
     createdBy: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
   })
-  .describe('Registro com a medição, a atividade e o autor')
+  .describe('Movimentação lançada em uma ação')
 
-export const activityRecordCreatedSchema = recordBaseSchema
+export const movementSeriesSchema = z
+  .array(
+    z.object({
+      bucket: z.string().describe('Dia (início do dia em UTC)'),
+      count: z.number().int().describe('Movimentações lançadas no dia'),
+      quantity: z.number().describe('Soma das quantidades do dia'),
+    }),
+  )
+  .describe('Série diária das movimentações da ação, usada nos gráficos')
+
+export const movementWithActivitySchema = movementSchema
   .extend({
-    metric: z.object({
-      id: z.string().uuid(),
-      key: z.string(),
-      label: z.string(),
-      unit: z.string().nullable(),
-    }),
+    activity: z.object({ id: z.string().uuid(), slug: z.string(), title: z.string() }),
   })
-  .describe('Registro criado')
-
-export const metricSummarySchema = z
-  .object({
-    metricId: z.string().uuid(),
-    key: z.string(),
-    label: z.string(),
-    unit: z.string().nullable(),
-    valueType: z.string(),
-    aggregation: z.string(),
-    chartType: z.string(),
-    colorHex: z.string(),
-    targetValue: z.number().nullable(),
-    total: z.number().describe('Soma de todos os valores do período'),
-    average: z.number().nullable(),
-    min: z.number().nullable(),
-    max: z.number().nullable(),
-    last: z.number().nullable().describe('Último valor recebido'),
-    count: z.number().int().describe('Quantidade de registros no período'),
-    firstRecordAt: z.string().nullable(),
-    lastRecordAt: z.string().nullable(),
-    highlight: z
-      .number()
-      .nullable()
-      .describe('Valor consolidado conforme a agregação configurada na medição'),
-    series: z.array(
-      z.object({
-        bucket: z.string().describe('Início do intervalo agrupado'),
-        value: z.number(),
-        count: z.number().int(),
-      }),
-    ),
-  })
-  .describe('Consolidação de uma medição para os gráficos')
-
-export const activityDashboardSchema = z
-  .object({
-    activityId: z.string().uuid(),
-    granularity: granularitySchema,
-    from: z.string().nullable(),
-    to: z.string().nullable(),
-    totals: z.object({
-      records: z.number().int(),
-      metrics: z.number().int(),
-      lastRecordAt: z.string().nullable(),
-    }),
-    metrics: z.array(metricSummarySchema),
-  })
-  .describe('Dados agregados de uma atividade, prontos para os gráficos')
+  .describe('Movimentação com a ação a que pertence')
 
 export const dashboardOverviewSchema = z
   .object({
@@ -338,8 +223,8 @@ export const dashboardOverviewSchema = z
       pinnedOnMap: z.number().int(),
       users: z.number().int(),
       customCategories: z.number().int(),
-      records: z.number().int(),
-      recordsInPeriod: z.number().int(),
+      movements: z.number().int(),
+      movementsInPeriod: z.number().int(),
     }),
     byStatus: z.array(z.object({ status: activityStatusSchema, total: z.number().int() })),
     byKind: z.array(z.object({ kind: activityKindSchema, total: z.number().int() })),
@@ -354,47 +239,17 @@ export const dashboardOverviewSchema = z
         total: z.number().int(),
       }),
     ),
-    recordsSeries: z.array(z.object({ bucket: z.string(), total: z.number().int() })),
-    recentActivities: z.array(activitySummarySchema),
-    recentRecords: z.array(
-      recordBaseSchema.extend({
-        metric: z.object({ key: z.string(), label: z.string(), unit: z.string().nullable() }),
-        activity: z.object({ id: z.string().uuid(), slug: z.string(), title: z.string() }),
+    movementsSeries: z.array(
+      z.object({
+        bucket: z.string(),
+        total: z.number().int().describe('Movimentações lançadas no dia'),
+        quantity: z.number().describe('Soma das quantidades do dia'),
       }),
     ),
+    recentActivities: z.array(activitySummarySchema),
+    recentMovements: z.array(movementWithActivitySchema),
   })
   .describe('Indicadores consolidados da universidade')
-
-export const ingestTokenSchema = z
-  .object({
-    id: z.string().uuid(),
-    name: z.string(),
-    slug: z.string(),
-    prefix: z.string().describe('Prefixo público do token, usado para localizá-lo'),
-    activityId: z.string().uuid().nullable(),
-    lastUsedAt: nullableDateTime,
-    revokedAt: nullableDateTime,
-    createdAt: dateTime,
-    activity: z
-      .object({ id: z.string().uuid(), slug: z.string(), title: z.string() })
-      .nullable()
-      .describe('Atividade à qual o token está restrito'),
-  })
-  .describe('Token usado por dispositivos IoT')
-
-export const ingestTokenCreatedSchema = z
-  .object({
-    id: z.string().uuid(),
-    name: z.string(),
-    slug: z.string(),
-    prefix: z.string(),
-    activityId: z.string().uuid().nullable(),
-    createdAt: dateTime,
-    token: z
-      .string()
-      .describe('Token completo no formato sc_<prefixo>_<segredo>, exibido apenas nesta resposta'),
-  })
-  .describe('Token criado')
 
 export const publicUniversitySchema = z
   .object({
@@ -436,17 +291,10 @@ export const publicActivityListItemSchema = z
     mapY: z.number().nullable(),
     startDate: nullableDateTime,
     endDate: nullableDateTime,
+    externalUrl: z.string().nullable(),
     categories: z.array(categoryChipSchema),
-    metrics: z.array(
-      z.object({
-        id: z.string().uuid(),
-        key: z.string(),
-        label: z.string(),
-        unit: z.string().nullable(),
-        colorHex: z.string(),
-      }),
-    ),
-    _count: z.object({ records: z.number().int() }),
+    _count: z.object({ movements: z.number().int() }),
+    movementsTotal: z.number(),
   })
   .describe('Atividade pública exibida no mapa')
 
@@ -464,6 +312,7 @@ export const publicActivityDetailSchema = z
     mapY: z.number().nullable(),
     startDate: nullableDateTime,
     endDate: nullableDateTime,
+    externalUrl: z.string().nullable(),
     createdAt: dateTime,
     updatedAt: dateTime,
     responsibles: z.array(
@@ -472,41 +321,20 @@ export const publicActivityDetailSchema = z
       }),
     ),
     categories: z.array(categoryChipSchema),
-    metrics: z.array(
-      z.object({
-        id: z.string().uuid(),
-        key: z.string(),
-        label: z.string(),
-        unit: z.string().nullable(),
-        valueType: metricValueTypeSchema,
-        aggregation: metricAggregationSchema,
-        chartType: metricChartTypeSchema,
-        colorHex: z.string(),
-        targetValue: z.number().nullable(),
-      }),
-    ),
-    _count: z.object({ records: z.number().int() }),
+    _count: z.object({ movements: z.number().int() }),
+    movementsTotal: z.number(),
   })
   .describe('Detalhe público de uma atividade')
 
-export const publicActivityRecordSchema = z
+export const publicMovementSchema = z
   .object({
     id: z.string().uuid(),
-    numericValue: z.number().nullable(),
-    textValue: z.string().nullable(),
-    boolValue: z.boolean().nullable(),
-    recordedAt: dateTime,
-    source: recordSourceSchema,
-    note: z.string().nullable(),
-    metric: z.object({
-      id: z.string().uuid(),
-      key: z.string(),
-      label: z.string(),
-      unit: z.string().nullable(),
-      colorHex: z.string(),
-    }),
+    name: z.string(),
+    description: z.string(),
+    quantity: z.number(),
+    movedAt: dateTime,
   })
-  .describe('Registro público de uma atividade')
+  .describe('Movimentação pública de uma ação')
 
 export const sessionUserSchema = z
   .object({

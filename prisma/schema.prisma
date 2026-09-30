@@ -25,34 +25,6 @@ enum ActivityStatus {
   COMPLETED
 }
 
-enum MetricValueType {
-  NUMBER
-  INTEGER
-  BOOLEAN
-  TEXT
-}
-
-enum MetricAggregation {
-  SUM
-  AVG
-  MIN
-  MAX
-  LAST
-  COUNT
-}
-
-enum MetricChartType {
-  LINE
-  BAR
-  AREA
-}
-
-enum RecordSource {
-  MANUAL
-  DEVICE
-  IMPORT
-}
-
 model University {
   id             String   @id @default(uuid()) @db.Uuid
   slug           String   @unique
@@ -69,11 +41,9 @@ model University {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  users           User[]
-  activities      Activity[]
-  categories      Category[]
-  metricTemplates MetricTemplate[]
-  ingestTokens    IngestToken[]
+  users      User[]
+  activities Activity[]
+  categories Category[]
 
   @@index([slug])
 }
@@ -94,7 +64,7 @@ model User {
   university        University?           @relation(fields: [universityId], references: [id], onDelete: Cascade)
   responsibleFor    ActivityResponsible[]
   createdActivities Activity[]            @relation("ActivityCreatedBy")
-  createdRecords    ActivityRecord[]      @relation("RecordCreatedBy")
+  createdMovements  ActivityMovement[]    @relation("MovementCreatedBy")
 
   @@unique([universityId, slug])
   @@index([universityId])
@@ -131,6 +101,7 @@ model Activity {
   description   String?
   kind          ActivityKind   @default(PROJECT)
   status        ActivityStatus @default(ACTIVE)
+  externalUrl   String?
   locationLabel String?
   mapX          Float?
   mapY          Float?
@@ -145,9 +116,7 @@ model Activity {
   createdBy    User?                 @relation("ActivityCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   categories   ActivityCategory[]
   responsibles ActivityResponsible[]
-  metrics      ActivityMetric[]
-  records      ActivityRecord[]
-  ingestTokens IngestToken[]
+  movements    ActivityMovement[]
 
   @@unique([universityId, slug])
   @@index([universityId, status])
@@ -176,87 +145,18 @@ model ActivityCategory {
   @@index([categoryId])
 }
 
-model MetricTemplate {
-  id           String            @id @default(uuid()) @db.Uuid
-  universityId String            @db.Uuid
-  slug         String
-  name         String
-  description  String?
-  unit         String?
-  valueType    MetricValueType   @default(NUMBER)
-  aggregation  MetricAggregation @default(SUM)
-  chartType    MetricChartType   @default(LINE)
-  colorHex     String            @default("#0f766e")
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
+model ActivityMovement {
+  id          String   @id @default(uuid()) @db.Uuid
+  activityId  String   @db.Uuid
+  name        String
+  description String
+  quantity    Float
+  movedAt     DateTime
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
 
-  university University       @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  metrics    ActivityMetric[]
+  activity  Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  createdBy User?    @relation("MovementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
 
-  @@unique([universityId, slug])
-  @@index([universityId])
-}
-
-model ActivityMetric {
-  id          String            @id @default(uuid()) @db.Uuid
-  activityId  String            @db.Uuid
-  templateId  String?           @db.Uuid
-  key         String
-  label       String
-  unit        String?
-  valueType   MetricValueType   @default(NUMBER)
-  aggregation MetricAggregation @default(SUM)
-  chartType   MetricChartType   @default(LINE)
-  colorHex    String            @default("#0f766e")
-  targetValue Float?
-  position    Int               @default(0)
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
-
-  activity Activity         @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  template MetricTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  records  ActivityRecord[]
-
-  @@unique([activityId, key])
-  @@index([activityId])
-}
-
-model ActivityRecord {
-  id           String       @id @default(uuid()) @db.Uuid
-  activityId   String       @db.Uuid
-  metricId     String       @db.Uuid
-  numericValue Float?
-  textValue    String?
-  boolValue    Boolean?
-  recordedAt   DateTime     @default(now())
-  source       RecordSource @default(MANUAL)
-  note         String?
-  createdById  String?      @db.Uuid
-  createdAt    DateTime     @default(now())
-
-  activity  Activity       @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  metric    ActivityMetric @relation(fields: [metricId], references: [id], onDelete: Cascade)
-  createdBy User?          @relation("RecordCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-
-  @@index([activityId, recordedAt])
-  @@index([metricId, recordedAt])
-}
-
-model IngestToken {
-  id           String    @id @default(uuid()) @db.Uuid
-  universityId String    @db.Uuid
-  activityId   String?   @db.Uuid
-  name         String
-  slug         String
-  prefix       String
-  tokenHash    String
-  lastUsedAt   DateTime?
-  revokedAt    DateTime?
-  createdAt    DateTime  @default(now())
-
-  university University @relation(fields: [universityId], references: [id], onDelete: Cascade)
-  activity   Activity?  @relation(fields: [activityId], references: [id], onDelete: Cascade)
-
-  @@unique([universityId, slug])
-  @@index([prefix])
+  @@index([activityId, movedAt])
 }

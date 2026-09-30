@@ -1,6 +1,5 @@
 import type { UserRole } from '@prisma/client'
 import { sdgCategories } from '../src/modules/categories/sdg.js'
-import { defaultMetricTemplates } from '../src/modules/metrics/default-templates.js'
 
 export const seedPassword = 'smart@123456'
 
@@ -46,5 +45,3 @@ export const seedUsers: SeedUser[] = [
 ]
 
 export const seedSdgCategories = sdgCategories
-
-export const seedMetricTemplates = defaultMetricTemplates

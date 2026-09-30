@@ -1,11 +1,6 @@
 import type { ActivityKind, Prisma, UserRole } from '@prisma/client'
 import { ForbiddenError, UnprocessableError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
-import { slugify } from '../../lib/slug.js'
-import type { activityMetricInputSchema } from './activities.schemas.js'
-import type { z } from 'zod'
-
-export type ActivityMetricInput = z.infer<typeof activityMetricInputSchema>
 
 export const activityInclude = {
   categories: {
@@ -23,10 +18,6 @@ export const activityInclude = {
       },
     },
   },
-  metrics: {
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    include: { _count: { select: { records: true } } },
-  },
   responsibles: {
     orderBy: { user: { name: 'asc' } },
     include: {
@@ -34,7 +25,7 @@ export const activityInclude = {
     },
   },
   university: { select: { id: true, slug: true, name: true, mapImageUrl: true } },
-  _count: { select: { records: true } },
+  _count: { select: { movements: true } },
 } satisfies Prisma.ActivityInclude
 
 const kindByRole = {
@@ -100,56 +91,42 @@ export async function assertResponsiblesBelong(
   }
 }
 
-export async function resolveMetricsInput(
-  universityId: string,
-  metrics: ActivityMetricInput[],
-): Promise<Prisma.ActivityMetricCreateWithoutActivityInput[]> {
-  if (metrics.length === 0) return []
+/**
+ * Projetos exigem o link externo; em ações ele é sempre gravado como nulo.
+ */
+export function resolveExternalUrl(kind: ActivityKind, externalUrl?: string | null): string | null {
+  if (kind === 'ACTION') return null
+  if (!externalUrl) throw new UnprocessableError('Projects require an external link (externalUrl)')
+  return externalUrl
+}
 
-  const templateIds = metrics
-    .map((metric) => metric.templateId)
-    .filter((value): value is string => Boolean(value))
+/**
+ * Anexa a soma das quantidades movimentadas (movementsTotal) em cada atividade.
+ */
+export async function withMovementTotals<T extends { id: string }>(
+  activities: T[],
+): Promise<(T & { movementsTotal: number })[]> {
+  if (activities.length === 0) return []
 
-  const templates = templateIds.length
-    ? await prisma.metricTemplate.findMany({
-        where: { id: { in: templateIds }, universityId },
-      })
-    : []
-
-  if (templates.length !== new Set(templateIds).size) {
-    throw new UnprocessableError('One or more metric templates do not belong to this university')
-  }
-
-  const templateById = new Map(templates.map((template) => [template.id, template]))
-  const usedKeys = new Set<string>()
-
-  return metrics.map((metric, index) => {
-    const template = metric.templateId ? templateById.get(metric.templateId) : undefined
-    const label = metric.label ?? template?.name ?? `metric-${index + 1}`
-
-    let key = metric.key ?? slugify(template?.slug ?? label)
-    let attempt = 1
-
-    while (usedKeys.has(key)) {
-      attempt += 1
-      key = `${metric.key ?? slugify(label)}-${attempt}`
-    }
-
-    usedKeys.add(key)
-
-    return {
-      key,
-      label,
-      unit: metric.unit ?? template?.unit ?? null,
-      valueType: metric.valueType ?? template?.valueType ?? 'NUMBER',
-      aggregation: metric.aggregation ?? template?.aggregation ?? 'SUM',
-      chartType: metric.chartType ?? template?.chartType ?? 'LINE',
-      colorHex: metric.colorHex ?? template?.colorHex ?? '#0f766e',
-      targetValue: metric.targetValue ?? null,
-      position: metric.position ?? index,
-      ...(metric.templateId ? { template: { connect: { id: metric.templateId } } } : {}),
-    }
+  const sums = await prisma.activityMovement.groupBy({
+    by: ['activityId'],
+    where: { activityId: { in: activities.map((activity) => activity.id) } },
+    _sum: { quantity: true },
   })
+
+  const totalById = new Map(sums.map((row) => [row.activityId, row._sum.quantity ?? 0]))
+
+  return activities.map((activity) => ({
+    ...activity,
+    movementsTotal: totalById.get(activity.id) ?? 0,
+  }))
+}
+
+export async function withMovementTotal<T extends { id: string }>(
+  activity: T,
+): Promise<T & { movementsTotal: number }> {
+  const [result] = await withMovementTotals([activity])
+  return result as T & { movementsTotal: number }
 }
 
 type SerializableActivity = {

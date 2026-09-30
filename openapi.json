@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Smart Campus API",
-    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\nDispositivos IoT não usam JWT: eles enviam o token de ingestão no header `x-api-key`\n(formato `sc_<prefixo>_<segredo>`), criado em `POST /api/v1/ingest-tokens`.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias, atividades e tokens |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e os registros delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade (e os registros deles) |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (com os registros e as medições delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3334/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada registro\ngravado publica `record.created`, o que permite atualizar os dashboards sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
+    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas movimentações das ações. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias e atividades |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e lançar as movimentações delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (e lança as movimentações delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken e, na ausência dele, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, movimentações 120/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3334/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada movimentação\nlançada publica `movement.created`, o que permite atualizar as telas sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
     "version": "0.1.0",
     "contact": {
       "name": "Smart Campus",
@@ -19,12 +19,6 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "JWT devolvido por POST /api/v1/auth/login"
-      },
-      "ingestKey": {
-        "type": "apiKey",
-        "name": "x-api-key",
-        "in": "header",
-        "description": "Token de ingestão no formato sc_<prefixo>_<segredo>"
       }
     },
     "schemas": {
@@ -939,407 +933,6 @@
         "additionalProperties": false,
         "description": "Categoria em formato mínimo, usada em listagens e no mapa"
       },
-      "MetricTemplate": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "universityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "slug": {
-            "type": "string",
-            "description": "Chave sugerida para a medição nas atividades"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "valueType": {
-            "type": "string",
-            "enum": [
-              "NUMBER",
-              "INTEGER",
-              "BOOLEAN",
-              "TEXT"
-            ],
-            "description": "Tipo do valor aceito pela medição"
-          },
-          "aggregation": {
-            "type": "string",
-            "enum": [
-              "SUM",
-              "AVG",
-              "MIN",
-              "MAX",
-              "LAST",
-              "COUNT"
-            ],
-            "description": "Como os registros da medição são consolidados no dashboard"
-          },
-          "chartType": {
-            "type": "string",
-            "enum": [
-              "LINE",
-              "BAR",
-              "AREA"
-            ],
-            "description": "Tipo de gráfico sugerido para a medição"
-          },
-          "colorHex": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          }
-        },
-        "required": [
-          "id",
-          "universityId",
-          "slug",
-          "name",
-          "description",
-          "unit",
-          "valueType",
-          "aggregation",
-          "chartType",
-          "colorHex",
-          "createdAt",
-          "updatedAt"
-        ],
-        "additionalProperties": false,
-        "description": "Tipo de medição do catálogo da universidade"
-      },
-      "MetricTemplateWithCount": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "universityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "slug": {
-            "type": "string",
-            "description": "Chave sugerida para a medição nas atividades"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "valueType": {
-            "type": "string",
-            "enum": [
-              "NUMBER",
-              "INTEGER",
-              "BOOLEAN",
-              "TEXT"
-            ],
-            "description": "Tipo do valor aceito pela medição"
-          },
-          "aggregation": {
-            "type": "string",
-            "enum": [
-              "SUM",
-              "AVG",
-              "MIN",
-              "MAX",
-              "LAST",
-              "COUNT"
-            ],
-            "description": "Como os registros da medição são consolidados no dashboard"
-          },
-          "chartType": {
-            "type": "string",
-            "enum": [
-              "LINE",
-              "BAR",
-              "AREA"
-            ],
-            "description": "Tipo de gráfico sugerido para a medição"
-          },
-          "colorHex": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "_count": {
-            "type": "object",
-            "properties": {
-              "metrics": {
-                "type": "integer",
-                "description": "Atividades que usam este tipo"
-              }
-            },
-            "required": [
-              "metrics"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "id",
-          "universityId",
-          "slug",
-          "name",
-          "description",
-          "unit",
-          "valueType",
-          "aggregation",
-          "chartType",
-          "colorHex",
-          "createdAt",
-          "updatedAt",
-          "_count"
-        ],
-        "additionalProperties": false,
-        "description": "Tipo de medição do catálogo da universidade"
-      },
-      "ActivityMetric": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "templateId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "key": {
-            "type": "string",
-            "description": "Chave usada pelos dispositivos ao enviar registros"
-          },
-          "label": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "valueType": {
-            "type": "string",
-            "enum": [
-              "NUMBER",
-              "INTEGER",
-              "BOOLEAN",
-              "TEXT"
-            ],
-            "description": "Tipo do valor aceito pela medição"
-          },
-          "aggregation": {
-            "type": "string",
-            "enum": [
-              "SUM",
-              "AVG",
-              "MIN",
-              "MAX",
-              "LAST",
-              "COUNT"
-            ],
-            "description": "Como os registros da medição são consolidados no dashboard"
-          },
-          "chartType": {
-            "type": "string",
-            "enum": [
-              "LINE",
-              "BAR",
-              "AREA"
-            ],
-            "description": "Tipo de gráfico sugerido para a medição"
-          },
-          "colorHex": {
-            "type": "string"
-          },
-          "targetValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "Meta exibida nos gráficos"
-          },
-          "position": {
-            "type": "integer"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          }
-        },
-        "required": [
-          "id",
-          "activityId",
-          "templateId",
-          "key",
-          "label",
-          "unit",
-          "valueType",
-          "aggregation",
-          "chartType",
-          "colorHex",
-          "targetValue",
-          "position",
-          "createdAt",
-          "updatedAt"
-        ],
-        "additionalProperties": false,
-        "description": "Medição configurada em uma atividade"
-      },
-      "ActivityMetricWithCount": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "templateId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "key": {
-            "type": "string",
-            "description": "Chave usada pelos dispositivos ao enviar registros"
-          },
-          "label": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "valueType": {
-            "type": "string",
-            "enum": [
-              "NUMBER",
-              "INTEGER",
-              "BOOLEAN",
-              "TEXT"
-            ],
-            "description": "Tipo do valor aceito pela medição"
-          },
-          "aggregation": {
-            "type": "string",
-            "enum": [
-              "SUM",
-              "AVG",
-              "MIN",
-              "MAX",
-              "LAST",
-              "COUNT"
-            ],
-            "description": "Como os registros da medição são consolidados no dashboard"
-          },
-          "chartType": {
-            "type": "string",
-            "enum": [
-              "LINE",
-              "BAR",
-              "AREA"
-            ],
-            "description": "Tipo de gráfico sugerido para a medição"
-          },
-          "colorHex": {
-            "type": "string"
-          },
-          "targetValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "Meta exibida nos gráficos"
-          },
-          "position": {
-            "type": "integer"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "_count": {
-            "type": "object",
-            "properties": {
-              "records": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "records"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "id",
-          "activityId",
-          "templateId",
-          "key",
-          "label",
-          "unit",
-          "valueType",
-          "aggregation",
-          "chartType",
-          "colorHex",
-          "targetValue",
-          "position",
-          "createdAt",
-          "updatedAt",
-          "_count"
-        ],
-        "additionalProperties": false,
-        "description": "Medição configurada em uma atividade"
-      },
       "Activity": {
         "type": "object",
         "properties": {
@@ -1371,7 +964,7 @@
               "PROJECT",
               "ACTION"
             ],
-            "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+            "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
           },
           "status": {
             "type": "string",
@@ -1410,6 +1003,11 @@
           "isPublic": {
             "type": "boolean"
           },
+          "externalUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link externo do projeto; sempre nulo em ações"
+          },
           "createdById": {
             "type": "string",
             "format": "uuid",
@@ -1429,12 +1027,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CategoryChip"
-            }
-          },
-          "metrics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ActivityMetricWithCount"
             }
           },
           "responsibles": {
@@ -1491,14 +1083,18 @@
           "_count": {
             "type": "object",
             "properties": {
-              "records": {
+              "movements": {
                 "type": "integer"
               }
             },
             "required": [
-              "records"
+              "movements"
             ],
             "additionalProperties": false
+          },
+          "movementsTotal": {
+            "type": "number",
+            "description": "Soma das quantidades movimentadas (0 em projetos)"
           }
         },
         "required": [
@@ -1516,17 +1112,18 @@
           "startDate",
           "endDate",
           "isPublic",
+          "externalUrl",
           "createdById",
           "createdAt",
           "updatedAt",
           "categories",
-          "metrics",
           "responsibles",
           "university",
-          "_count"
+          "_count",
+          "movementsTotal"
         ],
         "additionalProperties": false,
-        "description": "Atividade com categorias, medições e responsáveis"
+        "description": "Atividade com categorias, responsáveis e total movimentado"
       },
       "ActivitySummary": {
         "type": "object",
@@ -1559,7 +1156,7 @@
               "PROJECT",
               "ACTION"
             ],
-            "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+            "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
           },
           "status": {
             "type": "string",
@@ -1598,6 +1195,11 @@
           "isPublic": {
             "type": "boolean"
           },
+          "externalUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Link externo do projeto; sempre nulo em ações"
+          },
           "createdById": {
             "type": "string",
             "format": "uuid",
@@ -1622,14 +1224,18 @@
           "_count": {
             "type": "object",
             "properties": {
-              "records": {
+              "movements": {
                 "type": "integer"
               }
             },
             "required": [
-              "records"
+              "movements"
             ],
             "additionalProperties": false
+          },
+          "movementsTotal": {
+            "type": "number",
+            "description": "Soma das quantidades movimentadas (0 em projetos)"
           }
         },
         "required": [
@@ -1647,11 +1253,13 @@
           "startDate",
           "endDate",
           "isPublic",
+          "externalUrl",
           "createdById",
           "createdAt",
           "updatedAt",
           "categories",
-          "_count"
+          "_count",
+          "movementsTotal"
         ],
         "additionalProperties": false,
         "description": "Atividade em formato resumido"
@@ -1679,7 +1287,7 @@
               "PROJECT",
               "ACTION"
             ],
-            "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+            "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
           },
           "status": {
             "type": "string",
@@ -1690,6 +1298,10 @@
               "COMPLETED"
             ],
             "description": "Situação da atividade"
+          },
+          "externalUrl": {
+            "type": "string",
+            "nullable": true
           },
           "mapX": {
             "type": "number",
@@ -1717,6 +1329,7 @@
           "summary",
           "kind",
           "status",
+          "externalUrl",
           "mapX",
           "mapY",
           "locationLabel",
@@ -1725,7 +1338,7 @@
         "additionalProperties": false,
         "description": "Atividade posicionada no mapa do campus"
       },
-      "ActivityRecord": {
+      "Movement": {
         "type": "object",
         "properties": {
           "id": {
@@ -1736,39 +1349,19 @@
             "type": "string",
             "format": "uuid"
           },
-          "metricId": {
-            "type": "string",
-            "format": "uuid"
+          "name": {
+            "type": "string"
           },
-          "numericValue": {
-            "type": "number",
-            "nullable": true
+          "description": {
+            "type": "string"
           },
-          "textValue": {
-            "type": "string",
-            "nullable": true
+          "quantity": {
+            "type": "number"
           },
-          "boolValue": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "recordedAt": {
+          "movedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "MANUAL",
-              "DEVICE",
-              "IMPORT"
-            ],
-            "description": "Origem do registro"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
+            "description": "Data em que a ação foi realizada"
           },
           "createdById": {
             "type": "string",
@@ -1779,136 +1372,6 @@
             "type": "string",
             "format": "date-time",
             "description": "Data e hora em ISO 8601"
-          }
-        },
-        "required": [
-          "id",
-          "activityId",
-          "metricId",
-          "numericValue",
-          "textValue",
-          "boolValue",
-          "recordedAt",
-          "source",
-          "note",
-          "createdById",
-          "createdAt"
-        ],
-        "additionalProperties": false,
-        "description": "Registro de uma medição"
-      },
-      "ActivityRecordListItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "metricId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "numericValue": {
-            "type": "number",
-            "nullable": true
-          },
-          "textValue": {
-            "type": "string",
-            "nullable": true
-          },
-          "boolValue": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "recordedAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "MANUAL",
-              "DEVICE",
-              "IMPORT"
-            ],
-            "description": "Origem do registro"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdById": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "metric": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "key": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "unit": {
-                "type": "string",
-                "nullable": true
-              },
-              "valueType": {
-                "type": "string",
-                "enum": [
-                  "NUMBER",
-                  "INTEGER",
-                  "BOOLEAN",
-                  "TEXT"
-                ],
-                "description": "Tipo do valor aceito pela medição"
-              }
-            },
-            "required": [
-              "id",
-              "key",
-              "label",
-              "unit",
-              "valueType"
-            ],
-            "additionalProperties": false
-          },
-          "activity": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "slug": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "slug",
-              "title"
-            ],
-            "additionalProperties": false
           },
           "createdBy": {
             "type": "object",
@@ -1932,23 +1395,18 @@
         "required": [
           "id",
           "activityId",
-          "metricId",
-          "numericValue",
-          "textValue",
-          "boolValue",
-          "recordedAt",
-          "source",
-          "note",
+          "name",
+          "description",
+          "quantity",
+          "movedAt",
           "createdById",
           "createdAt",
-          "metric",
-          "activity",
           "createdBy"
         ],
         "additionalProperties": false,
-        "description": "Registro com a medição, a atividade e o autor"
+        "description": "Movimentação lançada em uma ação"
       },
-      "ActivityRecordCreated": {
+      "MovementWithActivity": {
         "type": "object",
         "properties": {
           "id": {
@@ -1959,39 +1417,19 @@
             "type": "string",
             "format": "uuid"
           },
-          "metricId": {
-            "type": "string",
-            "format": "uuid"
+          "name": {
+            "type": "string"
           },
-          "numericValue": {
-            "type": "number",
-            "nullable": true
+          "description": {
+            "type": "string"
           },
-          "textValue": {
-            "type": "string",
-            "nullable": true
+          "quantity": {
+            "type": "number"
           },
-          "boolValue": {
-            "type": "boolean",
-            "nullable": true
-          },
-          "recordedAt": {
+          "movedAt": {
             "type": "string",
             "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "MANUAL",
-              "DEVICE",
-              "IMPORT"
-            ],
-            "description": "Origem do registro"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
+            "description": "Data em que a ação foi realizada"
           },
           "createdById": {
             "type": "string",
@@ -2003,29 +1441,42 @@
             "format": "date-time",
             "description": "Data e hora em ISO 8601"
           },
-          "metric": {
+          "createdBy": {
             "type": "object",
             "properties": {
               "id": {
                 "type": "string",
                 "format": "uuid"
               },
-              "key": {
+              "name": {
                 "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "unit": {
-                "type": "string",
-                "nullable": true
               }
             },
             "required": [
               "id",
-              "key",
-              "label",
-              "unit"
+              "name"
+            ],
+            "additionalProperties": false,
+            "nullable": true
+          },
+          "activity": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "slug",
+              "title"
             ],
             "additionalProperties": false
           }
@@ -2033,203 +1484,17 @@
         "required": [
           "id",
           "activityId",
-          "metricId",
-          "numericValue",
-          "textValue",
-          "boolValue",
-          "recordedAt",
-          "source",
-          "note",
+          "name",
+          "description",
+          "quantity",
+          "movedAt",
           "createdById",
           "createdAt",
-          "metric"
+          "createdBy",
+          "activity"
         ],
         "additionalProperties": false,
-        "description": "Registro criado"
-      },
-      "MetricSummary": {
-        "type": "object",
-        "properties": {
-          "metricId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "key": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "unit": {
-            "type": "string",
-            "nullable": true
-          },
-          "valueType": {
-            "type": "string"
-          },
-          "aggregation": {
-            "type": "string"
-          },
-          "chartType": {
-            "type": "string"
-          },
-          "colorHex": {
-            "type": "string"
-          },
-          "targetValue": {
-            "type": "number",
-            "nullable": true
-          },
-          "total": {
-            "type": "number",
-            "description": "Soma de todos os valores do período"
-          },
-          "average": {
-            "type": "number",
-            "nullable": true
-          },
-          "min": {
-            "type": "number",
-            "nullable": true
-          },
-          "max": {
-            "type": "number",
-            "nullable": true
-          },
-          "last": {
-            "type": "number",
-            "nullable": true,
-            "description": "Último valor recebido"
-          },
-          "count": {
-            "type": "integer",
-            "description": "Quantidade de registros no período"
-          },
-          "firstRecordAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastRecordAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "highlight": {
-            "type": "number",
-            "nullable": true,
-            "description": "Valor consolidado conforme a agregação configurada na medição"
-          },
-          "series": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "bucket": {
-                  "type": "string",
-                  "description": "Início do intervalo agrupado"
-                },
-                "value": {
-                  "type": "number"
-                },
-                "count": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "bucket",
-                "value",
-                "count"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "metricId",
-          "key",
-          "label",
-          "unit",
-          "valueType",
-          "aggregation",
-          "chartType",
-          "colorHex",
-          "targetValue",
-          "total",
-          "average",
-          "min",
-          "max",
-          "last",
-          "count",
-          "firstRecordAt",
-          "lastRecordAt",
-          "highlight",
-          "series"
-        ],
-        "additionalProperties": false,
-        "description": "Consolidação de uma medição para os gráficos"
-      },
-      "ActivityDashboard": {
-        "type": "object",
-        "properties": {
-          "activityId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "granularity": {
-            "type": "string",
-            "enum": [
-              "hour",
-              "day",
-              "week",
-              "month"
-            ],
-            "description": "Agrupamento das séries temporais"
-          },
-          "from": {
-            "type": "string",
-            "nullable": true
-          },
-          "to": {
-            "type": "string",
-            "nullable": true
-          },
-          "totals": {
-            "type": "object",
-            "properties": {
-              "records": {
-                "type": "integer"
-              },
-              "metrics": {
-                "type": "integer"
-              },
-              "lastRecordAt": {
-                "type": "string",
-                "nullable": true
-              }
-            },
-            "required": [
-              "records",
-              "metrics",
-              "lastRecordAt"
-            ],
-            "additionalProperties": false
-          },
-          "metrics": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MetricSummary"
-            }
-          }
-        },
-        "required": [
-          "activityId",
-          "granularity",
-          "from",
-          "to",
-          "totals",
-          "metrics"
-        ],
-        "additionalProperties": false,
-        "description": "Dados agregados de uma atividade, prontos para os gráficos"
+        "description": "Movimentação com a ação a que pertence"
       },
       "DashboardOverview": {
         "type": "object",
@@ -2271,10 +1536,10 @@
               "customCategories": {
                 "type": "integer"
               },
-              "records": {
+              "movements": {
                 "type": "integer"
               },
-              "recordsInPeriod": {
+              "movementsInPeriod": {
                 "type": "integer"
               }
             },
@@ -2285,8 +1550,8 @@
               "pinnedOnMap",
               "users",
               "customCategories",
-              "records",
-              "recordsInPeriod"
+              "movements",
+              "movementsInPeriod"
             ],
             "additionalProperties": false
           },
@@ -2327,7 +1592,7 @@
                     "PROJECT",
                     "ACTION"
                   ],
-                  "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+                  "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
                 },
                 "total": {
                   "type": "integer"
@@ -2382,7 +1647,7 @@
               "additionalProperties": false
             }
           },
-          "recordsSeries": {
+          "movementsSeries": {
             "type": "array",
             "items": {
               "type": "object",
@@ -2391,12 +1656,18 @@
                   "type": "string"
                 },
                 "total": {
-                  "type": "integer"
+                  "type": "integer",
+                  "description": "Movimentações lançadas no dia"
+                },
+                "quantity": {
+                  "type": "number",
+                  "description": "Soma das quantidades do dia"
                 }
               },
               "required": [
                 "bucket",
-                "total"
+                "total",
+                "quantity"
               ],
               "additionalProperties": false
             }
@@ -2407,122 +1678,10 @@
               "$ref": "#/components/schemas/ActivitySummary"
             }
           },
-          "recentRecords": {
+          "recentMovements": {
             "type": "array",
             "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "activityId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "metricId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "numericValue": {
-                  "type": "number",
-                  "nullable": true
-                },
-                "textValue": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "boolValue": {
-                  "type": "boolean",
-                  "nullable": true
-                },
-                "recordedAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Data e hora em ISO 8601"
-                },
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "MANUAL",
-                    "DEVICE",
-                    "IMPORT"
-                  ],
-                  "description": "Origem do registro"
-                },
-                "note": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "createdById": {
-                  "type": "string",
-                  "format": "uuid",
-                  "nullable": true
-                },
-                "createdAt": {
-                  "type": "string",
-                  "format": "date-time",
-                  "description": "Data e hora em ISO 8601"
-                },
-                "metric": {
-                  "type": "object",
-                  "properties": {
-                    "key": {
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    },
-                    "unit": {
-                      "type": "string",
-                      "nullable": true
-                    }
-                  },
-                  "required": [
-                    "key",
-                    "label",
-                    "unit"
-                  ],
-                  "additionalProperties": false
-                },
-                "activity": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "slug": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "slug",
-                    "title"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "required": [
-                "id",
-                "activityId",
-                "metricId",
-                "numericValue",
-                "textValue",
-                "boolValue",
-                "recordedAt",
-                "source",
-                "note",
-                "createdById",
-                "createdAt",
-                "metric",
-                "activity"
-              ],
-              "additionalProperties": false
+              "$ref": "#/components/schemas/MovementWithActivity"
             }
           }
         },
@@ -2532,130 +1691,12 @@
           "byStatus",
           "byKind",
           "topCategories",
-          "recordsSeries",
+          "movementsSeries",
           "recentActivities",
-          "recentRecords"
+          "recentMovements"
         ],
         "additionalProperties": false,
         "description": "Indicadores consolidados da universidade"
-      },
-      "IngestToken": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "prefix": {
-            "type": "string",
-            "description": "Prefixo público do token, usado para localizá-lo"
-          },
-          "activityId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "lastUsedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "revokedAt": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "activity": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "slug": {
-                "type": "string"
-              },
-              "title": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "slug",
-              "title"
-            ],
-            "additionalProperties": false,
-            "nullable": true,
-            "description": "Atividade à qual o token está restrito"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "prefix",
-          "activityId",
-          "lastUsedAt",
-          "revokedAt",
-          "createdAt",
-          "activity"
-        ],
-        "additionalProperties": false,
-        "description": "Token usado por dispositivos IoT"
-      },
-      "IngestTokenCreated": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "slug": {
-            "type": "string"
-          },
-          "prefix": {
-            "type": "string"
-          },
-          "activityId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Data e hora em ISO 8601"
-          },
-          "token": {
-            "type": "string",
-            "description": "Token completo no formato sc_<prefixo>_<segredo>, exibido apenas nesta resposta"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "slug",
-          "prefix",
-          "activityId",
-          "createdAt",
-          "token"
-        ],
-        "additionalProperties": false,
-        "description": "Token criado"
       },
       "PublicUniversity": {
         "type": "object",
@@ -2793,7 +1834,7 @@
           },
           "total": {
             "type": "integer",
-            "description": "Atividades públicas da universidade nesta categoria"
+            "description": "Atividades públicas da universidade nesta categoria (do tipo filtrado, quando informado)"
           }
         },
         "required": [
@@ -2836,7 +1877,7 @@
               "PROJECT",
               "ACTION"
             ],
-            "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+            "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
           },
           "status": {
             "type": "string",
@@ -2868,6 +1909,10 @@
           "endDate": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          },
+          "externalUrl": {
+            "type": "string",
             "nullable": true
           },
           "createdAt": {
@@ -2901,89 +1946,20 @@
               "$ref": "#/components/schemas/CategoryChip"
             }
           },
-          "metrics": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "unit": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "valueType": {
-                  "type": "string",
-                  "enum": [
-                    "NUMBER",
-                    "INTEGER",
-                    "BOOLEAN",
-                    "TEXT"
-                  ],
-                  "description": "Tipo do valor aceito pela medição"
-                },
-                "aggregation": {
-                  "type": "string",
-                  "enum": [
-                    "SUM",
-                    "AVG",
-                    "MIN",
-                    "MAX",
-                    "LAST",
-                    "COUNT"
-                  ],
-                  "description": "Como os registros da medição são consolidados no dashboard"
-                },
-                "chartType": {
-                  "type": "string",
-                  "enum": [
-                    "LINE",
-                    "BAR",
-                    "AREA"
-                  ],
-                  "description": "Tipo de gráfico sugerido para a medição"
-                },
-                "colorHex": {
-                  "type": "string"
-                },
-                "targetValue": {
-                  "type": "number",
-                  "nullable": true
-                }
-              },
-              "required": [
-                "id",
-                "key",
-                "label",
-                "unit",
-                "valueType",
-                "aggregation",
-                "chartType",
-                "colorHex",
-                "targetValue"
-              ],
-              "additionalProperties": false
-            }
-          },
           "_count": {
             "type": "object",
             "properties": {
-              "records": {
+              "movements": {
                 "type": "integer"
               }
             },
             "required": [
-              "records"
+              "movements"
             ],
             "additionalProperties": false
+          },
+          "movementsTotal": {
+            "type": "number"
           }
         },
         "required": [
@@ -2999,12 +1975,13 @@
           "mapY",
           "startDate",
           "endDate",
+          "externalUrl",
           "createdAt",
           "updatedAt",
           "responsibles",
           "categories",
-          "metrics",
-          "_count"
+          "_count",
+          "movementsTotal"
         ],
         "additionalProperties": false,
         "description": "Detalhe público de uma atividade"
@@ -3032,7 +2009,7 @@
               "PROJECT",
               "ACTION"
             ],
-            "description": "PROJECT recebe registros contínuos, ACTION registra um acontecimento pontual"
+            "description": "PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe"
           },
           "status": {
             "type": "string",
@@ -3066,56 +2043,30 @@
             "format": "date-time",
             "nullable": true
           },
+          "externalUrl": {
+            "type": "string",
+            "nullable": true
+          },
           "categories": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CategoryChip"
             }
           },
-          "metrics": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "unit": {
-                  "type": "string",
-                  "nullable": true
-                },
-                "colorHex": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "key",
-                "label",
-                "unit",
-                "colorHex"
-              ],
-              "additionalProperties": false
-            }
-          },
           "_count": {
             "type": "object",
             "properties": {
-              "records": {
+              "movements": {
                 "type": "integer"
               }
             },
             "required": [
-              "records"
+              "movements"
             ],
             "additionalProperties": false
+          },
+          "movementsTotal": {
+            "type": "number"
           }
         },
         "required": [
@@ -3130,93 +2081,45 @@
           "mapY",
           "startDate",
           "endDate",
+          "externalUrl",
           "categories",
-          "metrics",
-          "_count"
+          "_count",
+          "movementsTotal"
         ],
         "additionalProperties": false,
         "description": "Atividade pública exibida no mapa"
       },
-      "PublicActivityRecord": {
+      "PublicMovement": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid"
           },
-          "numericValue": {
-            "type": "number",
-            "nullable": true
+          "name": {
+            "type": "string"
           },
-          "textValue": {
-            "type": "string",
-            "nullable": true
+          "description": {
+            "type": "string"
           },
-          "boolValue": {
-            "type": "boolean",
-            "nullable": true
+          "quantity": {
+            "type": "number"
           },
-          "recordedAt": {
+          "movedAt": {
             "type": "string",
             "format": "date-time",
             "description": "Data e hora em ISO 8601"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "MANUAL",
-              "DEVICE",
-              "IMPORT"
-            ],
-            "description": "Origem do registro"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "metric": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "key": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "unit": {
-                "type": "string",
-                "nullable": true
-              },
-              "colorHex": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "key",
-              "label",
-              "unit",
-              "colorHex"
-            ],
-            "additionalProperties": false
           }
         },
         "required": [
           "id",
-          "numericValue",
-          "textValue",
-          "boolValue",
-          "recordedAt",
-          "source",
-          "note",
-          "metric"
+          "name",
+          "description",
+          "quantity",
+          "movedAt"
         ],
         "additionalProperties": false,
-        "description": "Registro público de uma atividade"
+        "description": "Movimentação pública de uma ação"
       },
       "UploadConfig": {
         "type": "object",
@@ -3682,8 +2585,20 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT).",
+        "description": "Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando kind é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PROJECT",
+                "ACTION"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": false
+          },
           {
             "schema": {
               "type": "string",
@@ -3747,7 +2662,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve a universidade e as atividades públicas (isPublic = true e status diferente de DRAFT), com pin, categorias e medições. Filtra por texto e por categorias (ids ou slugs separados por vírgula). Só aparecem atividades da universidade informada na URL.",
+        "description": "Devolve a universidade e as atividades públicas (isPublic = true e status diferente de DRAFT), com pin, categorias, link externo (projetos) e total movimentado (ações). Filtra por texto, tipo e por categorias (ids ou slugs separados por vírgula). Só aparecem atividades da universidade informada na URL.",
         "parameters": [
           {
             "schema": {
@@ -3855,7 +2770,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve a universidade e a atividade com descrição, categorias, medições configuradas e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
+        "description": "Devolve a universidade e a atividade com descrição, categorias, link externo (projetos), total movimentado (ações) e responsáveis (apenas o nome). Atividades privadas, em rascunho ou de outra universidade devolvem 404.",
         "parameters": [
           {
             "schema": {
@@ -3923,116 +2838,21 @@
         }
       }
     },
-    "/api/v1/public/universities/{university}/activities/{activity}/dashboard": {
+    "/api/v1/public/universities/{university}/activities/{activity}/movements": {
       "get": {
-        "operationId": "getPublicActivityDashboard",
-        "summary": "Dados do dashboard público de uma atividade",
+        "operationId": "listPublicActivityMovements",
+        "summary": "Movimentações públicas de uma ação",
         "tags": [
           "public"
         ],
-        "description": "Mesma consolidação da rota autenticada, sem exigir login. Combine com o canal WebSocket `activity:<id>` (liberado para atividades públicas) para atualizar os gráficos em tempo real.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "hour",
-                "day",
-                "week",
-                "month"
-              ],
-              "default": "day"
-            },
-            "in": "query",
-            "name": "granularity",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "from",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "to",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "in": "path",
-            "name": "university",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "in": "path",
-            "name": "activity",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Dados agregados de uma atividade, prontos para os gráficos",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityDashboard"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/public/universities/{university}/activities/{activity}/records": {
-      "get": {
-        "operationId": "listPublicActivityRecords",
-        "summary": "Últimos registros públicos de uma atividade",
-        "tags": [
-          "public"
-        ],
-        "description": "Devolve os registros mais recentes, do mais novo para o mais antigo, com a medição correspondente. O limite padrão é 20 e o máximo 100.",
+        "description": "Devolve as movimentações da ação, da data mais recente para a mais antiga, a soma de todas as quantidades e a série diária usada nos gráficos. O limite padrão é 50 e o máximo 200. Combine com o canal WebSocket `activity:<id>` para receber movement.created em tempo real.",
         "parameters": [
           {
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 100,
-              "default": 20
+              "maximum": 200,
+              "default": 50
             },
             "in": "query",
             "name": "limit",
@@ -4068,12 +2888,50 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/PublicActivityRecord"
+                        "$ref": "#/components/schemas/PublicMovement"
                       }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "description": "Quantidade de movimentações da ação"
+                    },
+                    "totalQuantity": {
+                      "type": "number",
+                      "description": "Soma das quantidades movimentadas"
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string",
+                            "description": "Dia (início do dia em UTC)"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "description": "Movimentações lançadas no dia"
+                          },
+                          "quantity": {
+                            "type": "number",
+                            "description": "Soma das quantidades do dia"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "count",
+                          "quantity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Série diária das movimentações da ação, usada nos gráficos"
                     }
                   },
                   "required": [
-                    "data"
+                    "data",
+                    "total",
+                    "totalQuantity",
+                    "series"
                   ],
                   "additionalProperties": false
                 }
@@ -4225,7 +3083,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Exclusivo do SUPER_ADMIN. Gera o slug a partir do nome (ou usa o slug informado), cria os 12 tipos de medição padrão para a nova universidade e, se o objeto admin for enviado, também o usuário UNIVERSITY_ADMIN inicial. As 17 categorias dos ODS são compartilhadas pelo sistema e já ficam disponíveis.",
+        "description": "Exclusivo do SUPER_ADMIN. Gera o slug a partir do nome (ou usa o slug informado), cria a universidade e, se o objeto admin for enviado, também o usuário UNIVERSITY_ADMIN inicial. As 17 categorias dos ODS são compartilhadas pelo sistema e já ficam disponíveis.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5889,7 +4747,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas.",
+        "description": "Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.",
         "parameters": [
           {
             "schema": {
@@ -6015,7 +4873,7 @@
               "enum": [
                 "recent",
                 "title",
-                "records"
+                "movements"
               ],
               "default": "recent"
             },
@@ -6094,7 +4952,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. Projetos exigem externalUrl (link http/https do projeto); em ações o link é ignorado. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6134,6 +4992,13 @@
                       "COMPLETED"
                     ],
                     "default": "ACTIVE"
+                  },
+                  "externalUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Link externo do projeto. Obrigatório em projetos e ignorado em ações."
                   },
                   "locationLabel": {
                     "type": "string",
@@ -6183,85 +5048,6 @@
                       "format": "uuid"
                     },
                     "minItems": 1
-                  },
-                  "metrics": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "templateId": {
-                          "type": "string",
-                          "format": "uuid",
-                          "nullable": true
-                        },
-                        "key": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 60,
-                          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-                        },
-                        "label": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 50
-                        },
-                        "unit": {
-                          "type": "string",
-                          "maxLength": 30,
-                          "nullable": true
-                        },
-                        "valueType": {
-                          "type": "string",
-                          "enum": [
-                            "NUMBER",
-                            "INTEGER",
-                            "BOOLEAN",
-                            "TEXT"
-                          ],
-                          "default": "NUMBER"
-                        },
-                        "aggregation": {
-                          "type": "string",
-                          "enum": [
-                            "SUM",
-                            "AVG",
-                            "MIN",
-                            "MAX",
-                            "LAST",
-                            "COUNT"
-                          ],
-                          "default": "SUM"
-                        },
-                        "chartType": {
-                          "type": "string",
-                          "enum": [
-                            "LINE",
-                            "BAR",
-                            "AREA"
-                          ],
-                          "default": "LINE"
-                        },
-                        "colorHex": {
-                          "type": "string",
-                          "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
-                          "default": "#0f766e"
-                        },
-                        "targetValue": {
-                          "type": "number",
-                          "nullable": true
-                        },
-                        "position": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "default": 0
-                        }
-                      },
-                      "required": [
-                        "label"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "default": []
                   }
                 },
                 "required": [
@@ -6280,7 +5066,7 @@
         ],
         "responses": {
           "201": {
-            "description": "Atividade com categorias, medições e responsáveis",
+            "description": "Atividade com categorias, responsáveis e total movimentado",
             "content": {
               "application/json": {
                 "schema": {
@@ -6478,7 +5264,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsáveis",
+            "description": "Atividade com categorias, responsáveis e total movimentado",
             "content": {
               "application/json": {
                 "schema": {
@@ -6537,7 +5323,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Devolve a atividade com categorias, medições configuradas (e a contagem de registros de cada uma), responsável e dados da universidade.",
+        "description": "Devolve a atividade com categorias, responsáveis, dados da universidade, a quantidade de movimentações e a soma das quantidades movimentadas.",
         "parameters": [
           {
             "schema": {
@@ -6556,7 +5342,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsáveis",
+            "description": "Atividade com categorias, responsáveis e total movimentado",
             "content": {
               "application/json": {
                 "schema": {
@@ -6613,7 +5399,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. Quando o tipo final for PROJECT, a atividade precisa ter externalUrl (enviado agora ou já gravado); ao virar ACTION o link é apagado. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6653,6 +5439,13 @@
                       "COMPLETED"
                     ],
                     "default": "ACTIVE"
+                  },
+                  "externalUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "format": "uri",
+                    "nullable": true,
+                    "description": "Link externo do projeto. Obrigatório em projetos e ignorado em ações."
                   },
                   "locationLabel": {
                     "type": "string",
@@ -6727,7 +5520,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsáveis",
+            "description": "Atividade com categorias, responsáveis e total movimentado",
             "content": {
               "application/json": {
                 "schema": {
@@ -6772,117 +5565,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/activities/{id}/dashboard": {
-      "get": {
-        "operationId": "getActivityDashboard",
-        "summary": "Dados agregados de uma atividade para os gráficos",
-        "tags": [
-          "activities"
-        ],
-        "description": "Para cada medição devolve total, média, mínimo, máximo, último valor, quantidade de registros e a série temporal agrupada por hora, dia, semana ou mês. O campo highlight já traz o valor consolidado conforme a agregação configurada na medição, que é o número exibido nos cartões.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "hour",
-                "day",
-                "week",
-                "month"
-              ],
-              "default": "day"
-            },
-            "in": "query",
-            "name": "granularity",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "from",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "to",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Dados agregados de uma atividade, prontos para os gráficos",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityDashboard"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
                 }
               }
             }
@@ -6958,7 +5640,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Atividade com categorias, medições e responsáveis",
+            "description": "Atividade com categorias, responsáveis e total movimentado",
             "content": {
               "application/json": {
                 "schema": {
@@ -7020,925 +5702,14 @@
         }
       }
     },
-    "/api/v1/activities/{id}/records/export": {
+    "/api/v1/activities/{id}/movements": {
       "get": {
-        "operationId": "exportActivityRecords",
-        "summary": "Exporta os registros de uma atividade em CSV",
+        "operationId": "listActivityMovements",
+        "summary": "Lista as movimentações de uma ação",
         "tags": [
-          "activities"
+          "movements"
         ],
-        "description": "Devolve `text/csv` (não JSON) com as colunas recorded_at, metric_key, metric_label, unit, numeric_value, text_value, bool_value, source e note, ordenadas por data. Use from e to para limitar o período.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "from",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "to",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/metrics/templates": {
-      "get": {
-        "operationId": "listMetricTemplates",
-        "summary": "Lista o catálogo de tipos de medição da universidade",
-        "tags": [
-          "metrics"
-        ],
-        "description": "O catálogo é criado com 12 tipos padrão (chuva, consumo e geração de energia, vento, temperatura, umidade, água, resíduos, lixo eletrônico, CO2 evitado, participantes e mudas plantadas) quando a universidade é cadastrada, e pode ser estendido livremente. O campo _count.metrics mostra em quantas atividades o tipo já é usado.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 120
-            },
-            "in": "query",
-            "name": "search",
-            "required": false
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/MetricTemplateWithCount"
-                      }
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createMetricTemplate",
-        "summary": "Cria um tipo de medição no catálogo",
-        "tags": [
-          "metrics"
-        ],
-        "description": "O nome não pode repetir outro tipo já cadastrado na universidade. O slug é gerado a partir do nome e vira a chave sugerida da medição nas atividades. valueType define o formato aceito no registro, aggregation como os valores são consolidados e chartType o gráfico sugerido. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 50
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 400,
-                    "nullable": true
-                  },
-                  "unit": {
-                    "type": "string",
-                    "maxLength": 30,
-                    "nullable": true
-                  },
-                  "valueType": {
-                    "type": "string",
-                    "enum": [
-                      "NUMBER",
-                      "INTEGER",
-                      "BOOLEAN",
-                      "TEXT"
-                    ],
-                    "default": "NUMBER"
-                  },
-                  "aggregation": {
-                    "type": "string",
-                    "enum": [
-                      "SUM",
-                      "AVG",
-                      "MIN",
-                      "MAX",
-                      "LAST",
-                      "COUNT"
-                    ],
-                    "default": "SUM"
-                  },
-                  "chartType": {
-                    "type": "string",
-                    "enum": [
-                      "LINE",
-                      "BAR",
-                      "AREA"
-                    ],
-                    "default": "LINE"
-                  },
-                  "colorHex": {
-                    "type": "string",
-                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
-                    "default": "#0f766e"
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Tipo de medição do catálogo da universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MetricTemplate"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflito com um registro existente",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConflictError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/metrics/templates/restore-defaults": {
-      "post": {
-        "operationId": "restoreDefaultMetricTemplates",
-        "summary": "Recria os tipos de medição padrão",
-        "tags": [
-          "metrics"
-        ],
-        "description": "Insere novamente os 12 tipos padrão que estiverem faltando, sem duplicar nem sobrescrever os já existentes. Devolve quantos foram criados. Requer UNIVERSITY_ADMIN.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Resultado da restauração",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "created": {
-                      "type": "integer",
-                      "description": "Tipos de medição criados agora"
-                    }
-                  },
-                  "required": [
-                    "created"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Resultado da restauração"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/metrics/templates/{id}": {
-      "patch": {
-        "operationId": "updateMetricTemplate",
-        "summary": "Atualiza um tipo de medição do catálogo",
-        "tags": [
-          "metrics"
-        ],
-        "description": "Alterar o tipo no catálogo não muda as medições já configuradas nas atividades, que guardam a própria cópia da configuração. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 50
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 400,
-                    "nullable": true
-                  },
-                  "unit": {
-                    "type": "string",
-                    "maxLength": 30,
-                    "nullable": true
-                  },
-                  "valueType": {
-                    "type": "string",
-                    "enum": [
-                      "NUMBER",
-                      "INTEGER",
-                      "BOOLEAN",
-                      "TEXT"
-                    ],
-                    "default": "NUMBER"
-                  },
-                  "aggregation": {
-                    "type": "string",
-                    "enum": [
-                      "SUM",
-                      "AVG",
-                      "MIN",
-                      "MAX",
-                      "LAST",
-                      "COUNT"
-                    ],
-                    "default": "SUM"
-                  },
-                  "chartType": {
-                    "type": "string",
-                    "enum": [
-                      "LINE",
-                      "BAR",
-                      "AREA"
-                    ],
-                    "default": "LINE"
-                  },
-                  "colorHex": {
-                    "type": "string",
-                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
-                    "default": "#0f766e"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Tipo de medição do catálogo da universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MetricTemplate"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/metrics/activity/{activityId}": {
-      "get": {
-        "operationId": "listActivityMetrics",
-        "summary": "Lista as medições configuradas em uma atividade",
-        "tags": [
-          "metrics"
-        ],
-        "description": "É a configuração que identifica cada valor recebido: a chave (key) informada pelo dispositivo, a unidade, o tipo do valor, a agregação e o gráfico. Sem medições a atividade não aceita registros.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "activityId",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ActivityMetricWithCount"
-                      }
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "addActivityMetric",
-        "summary": "Adiciona uma medição a uma atividade",
-        "tags": [
-          "metrics"
-        ],
-        "description": "Informe templateId para herdar a configuração de um tipo do catálogo, ou defina os campos manualmente. A chave é gerada a partir do nome e recebe um sufixo numérico caso já exista outra igual na atividade. Publica metric.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "templateId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  },
-                  "key": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 60,
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-                  },
-                  "label": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 50
-                  },
-                  "unit": {
-                    "type": "string",
-                    "maxLength": 30,
-                    "nullable": true
-                  },
-                  "valueType": {
-                    "type": "string",
-                    "enum": [
-                      "NUMBER",
-                      "INTEGER",
-                      "BOOLEAN",
-                      "TEXT"
-                    ],
-                    "default": "NUMBER"
-                  },
-                  "aggregation": {
-                    "type": "string",
-                    "enum": [
-                      "SUM",
-                      "AVG",
-                      "MIN",
-                      "MAX",
-                      "LAST",
-                      "COUNT"
-                    ],
-                    "default": "SUM"
-                  },
-                  "chartType": {
-                    "type": "string",
-                    "enum": [
-                      "LINE",
-                      "BAR",
-                      "AREA"
-                    ],
-                    "default": "LINE"
-                  },
-                  "colorHex": {
-                    "type": "string",
-                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
-                    "default": "#0f766e"
-                  },
-                  "targetValue": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "position": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "default": 0
-                  }
-                },
-                "required": [
-                  "label"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "activityId",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Medição configurada em uma atividade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityMetric"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/metrics/{id}": {
-      "patch": {
-        "operationId": "updateActivityMetric",
-        "summary": "Atualiza a configuração de uma medição da atividade",
-        "tags": [
-          "metrics"
-        ],
-        "description": "Permite ajustar rótulo, unidade, agregação, tipo de gráfico, cor, meta e ordem de exibição. O tipo do valor só pode mudar enquanto a medição não tiver registros gravados. Publica metric.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 60,
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-                  },
-                  "label": {
-                    "type": "string",
-                    "minLength": 2,
-                    "maxLength": 50
-                  },
-                  "unit": {
-                    "type": "string",
-                    "maxLength": 30,
-                    "nullable": true
-                  },
-                  "valueType": {
-                    "type": "string",
-                    "enum": [
-                      "NUMBER",
-                      "INTEGER",
-                      "BOOLEAN",
-                      "TEXT"
-                    ],
-                    "default": "NUMBER"
-                  },
-                  "aggregation": {
-                    "type": "string",
-                    "enum": [
-                      "SUM",
-                      "AVG",
-                      "MIN",
-                      "MAX",
-                      "LAST",
-                      "COUNT"
-                    ],
-                    "default": "SUM"
-                  },
-                  "chartType": {
-                    "type": "string",
-                    "enum": [
-                      "LINE",
-                      "BAR",
-                      "AREA"
-                    ],
-                    "default": "LINE"
-                  },
-                  "colorHex": {
-                    "type": "string",
-                    "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$",
-                    "default": "#0f766e"
-                  },
-                  "targetValue": {
-                    "type": "number",
-                    "nullable": true
-                  },
-                  "position": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "default": 0
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Medição configurada em uma atividade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActivityMetric"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/records/": {
-      "get": {
-        "operationId": "listRecords",
-        "summary": "Lista os registros das atividades da universidade",
-        "tags": [
-          "records"
-        ],
-        "description": "Filtra por atividade (id ou slug), medição, período (from e to) e origem (MANUAL, DEVICE ou IMPORT). A ordenação padrão é do mais recente para o mais antigo.",
+        "description": "Devolve as movimentações da ação, da data mais recente para a mais antiga, com o autor de cada lançamento. O campo totalQuantity traz a soma de todas as quantidades, não só as da página, e series traz a soma por dia de todas as movimentações, para os gráficos.",
         "parameters": [
           {
             "schema": {
@@ -7966,70 +5737,9 @@
               "type": "string",
               "format": "uuid"
             },
-            "in": "query",
-            "name": "activityId",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "query",
-            "name": "activitySlug",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "query",
-            "name": "metricId",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "from",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "format": "date-time"
-            },
-            "in": "query",
-            "name": "to",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "MANUAL",
-                "DEVICE",
-                "IMPORT"
-              ]
-            },
-            "in": "query",
-            "name": "source",
-            "required": false
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "default": "desc"
-            },
-            "in": "query",
-            "name": "order",
-            "required": false
+            "in": "path",
+            "name": "id",
+            "required": true
           }
         ],
         "security": [
@@ -8048,180 +5758,49 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/ActivityRecordListItem"
+                        "$ref": "#/components/schemas/Movement"
                       }
                     },
                     "meta": {
                       "$ref": "#/components/schemas/PaginationMeta"
+                    },
+                    "totalQuantity": {
+                      "type": "number",
+                      "description": "Soma das quantidades de todas as movimentações"
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "bucket": {
+                            "type": "string",
+                            "description": "Dia (início do dia em UTC)"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "description": "Movimentações lançadas no dia"
+                          },
+                          "quantity": {
+                            "type": "number",
+                            "description": "Soma das quantidades do dia"
+                          }
+                        },
+                        "required": [
+                          "bucket",
+                          "count",
+                          "quantity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Série diária das movimentações da ação, usada nos gráficos"
                     }
                   },
                   "required": [
                     "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createRecords",
-        "summary": "Cria um registro ou um lote de registros",
-        "tags": [
-          "records"
-        ],
-        "description": "Identifique a atividade por activityId ou activitySlug e a medição por metricId ou metricKey. Envie value para um único registro ou records[] para um lote de até 500. O valor é gravado na coluna compatível com o valueType da medição (número, booleano ou texto) e recordedAt assume a data atual quando omitido. Cada gravação publica record.created no WebSocket, o que atualiza os dashboards. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "metricId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "metricKey": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
-                  },
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "boolean"
-                      }
-                    ]
-                  },
-                  "recordedAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "note": {
-                    "type": "string",
-                    "maxLength": 400,
-                    "nullable": true
-                  },
-                  "activityId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "activitySlug": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "records": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "metricId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "metricKey": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 60
-                        },
-                        "value": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "boolean"
-                            }
-                          ]
-                        },
-                        "recordedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 400,
-                          "nullable": true
-                        }
-                      },
-                      "required": [
-                        "value"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "minItems": 1,
-                    "maxItems": 500
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ActivityRecordCreated"
-                      }
-                    }
-                  },
-                  "required": [
-                    "data"
+                    "meta",
+                    "totalQuantity",
+                    "series"
                   ],
                   "additionalProperties": false
                 }
@@ -8258,16 +5837,6 @@
               }
             }
           },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
           "429": {
             "description": "Limite de requisições excedido",
             "content": {
@@ -8279,16 +5848,14 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/records/{id}": {
-      "patch": {
-        "operationId": "updateRecord",
-        "summary": "Atualiza um registro",
+      },
+      "post": {
+        "operationId": "createActivityMovement",
+        "summary": "Lança uma movimentação em uma ação",
         "tags": [
-          "records"
+          "movements"
         ],
-        "description": "Permite corrigir o valor, a data da medição e a observação. O valor é convertido conforme o valueType da medição. Publica record.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "Registra o que foi feito na ação: nome, descrição, quantidade (maior que zero, aceita decimais) e a data em que foi realizado. Só vale para atividades do tipo ACTION; projetos devolvem 422. A movimentação não pode ser editada nem excluída depois. Publica movement.created no WebSocket. Requer UNIVERSITY_ADMIN ou ACTION_MANAGER.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8296,29 +5863,33 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "boolean"
-                      }
-                    ]
-                  },
-                  "recordedAt": {
+                  "name": {
                     "type": "string",
-                    "format": "date-time"
+                    "minLength": 3,
+                    "maxLength": 80
                   },
-                  "note": {
+                  "description": {
                     "type": "string",
-                    "maxLength": 400,
-                    "nullable": true
+                    "minLength": 3,
+                    "maxLength": 400
+                  },
+                  "quantity": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  },
+                  "movedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Data em que a ação foi realizada"
                   }
                 },
+                "required": [
+                  "name",
+                  "description",
+                  "quantity",
+                  "movedAt"
+                ],
                 "additionalProperties": false
               }
             }
@@ -8341,12 +5912,12 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Registro de uma medição",
+          "201": {
+            "description": "Movimentação lançada em uma ação",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ActivityRecord"
+                  "$ref": "#/components/schemas/Movement"
                 }
               }
             }
@@ -8404,134 +5975,119 @@
         }
       }
     },
-    "/api/v1/ingest/records": {
-      "post": {
-        "operationId": "ingestRecords",
-        "summary": "Recebe medições de dispositivos IoT",
+    "/api/v1/movements/": {
+      "get": {
+        "operationId": "listMovements",
+        "summary": "Lista as movimentações de todas as ações da universidade",
         "tags": [
-          "ingest"
+          "movements"
         ],
-        "description": "Autenticada pelo header `x-api-key` com o token de ingestão (`sc_<prefixo>_<segredo>`), criado em POST /ingest-tokens. Não usa JWT.\n\nA universidade vem do próprio token, então o dispositivo só consegue gravar na instituição dele; tokens restritos a uma atividade só aceitam registros dela. Os registros entram com source DEVICE e publicam record.created no WebSocket.\n\nExemplo de envio único:\n\n```json\n{ \"activitySlug\": \"captacao-de-chuva-bloco-a\", \"metricKey\": \"rainfall\", \"value\": 12.4 }\n```\n\nExemplo de lote:\n\n```json\n{\n  \"activitySlug\": \"monitoramento-de-energia-do-campus\",\n  \"records\": [\n    { \"metricKey\": \"electricity-consumption\", \"value\": 934.2 },\n    { \"metricKey\": \"energy-generation\", \"value\": 612.8, \"recordedAt\": \"2026-08-28T13:00:00.000Z\" }\n  ]\n}\n```",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "metricId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "metricKey": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
-                  },
-                  "value": {
-                    "anyOf": [
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "boolean"
-                      }
-                    ]
-                  },
-                  "recordedAt": {
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "note": {
-                    "type": "string",
-                    "maxLength": 400,
-                    "nullable": true
-                  },
-                  "activityId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "activitySlug": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "records": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "metricId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "metricKey": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 60
-                        },
-                        "value": {
-                          "anyOf": [
-                            {
-                              "type": "number"
-                            },
-                            {
-                              "type": "string"
-                            },
-                            {
-                              "type": "boolean"
-                            }
-                          ]
-                        },
-                        "recordedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "note": {
-                          "type": "string",
-                          "maxLength": 400,
-                          "nullable": true
-                        }
-                      },
-                      "required": [
-                        "value"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "minItems": 1,
-                    "maxItems": 500
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
+        "description": "Filtra por texto (nome e descrição da movimentação e título da ação), ação, usuário que lançou e período (from e to, pela data em que a ação foi feita). A ordem é da data mais recente para a mais antiga. O campo totalQuantity traz a soma das quantidades de todas as movimentações que atendem aos filtros, não só as da página.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "in": "query",
+            "name": "page",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "in": "query",
+            "name": "perPage",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 180
+            },
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "description": "Busca no nome e na descrição da movimentação e no título da ação"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "activityId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "createdById",
+            "required": false,
+            "description": "Usuário que lançou a movimentação"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "description": "Movimentações feitas a partir desta data"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "description": "Movimentações feitas até esta data"
           }
-        },
+        ],
         "security": [
           {
-            "ingestKey": []
+            "bearerAuth": []
           }
         ],
         "responses": {
-          "201": {
-            "description": "Medições recebidas",
+          "200": {
+            "description": "Default Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "created": {
-                      "type": "integer",
-                      "description": "Registros gravados"
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MovementWithActivity"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    },
+                    "totalQuantity": {
+                      "type": "number",
+                      "description": "Soma das quantidades filtradas"
                     }
                   },
                   "required": [
-                    "created"
+                    "data",
+                    "meta",
+                    "totalQuantity"
                   ],
-                  "additionalProperties": false,
-                  "description": "Medições recebidas"
+                  "additionalProperties": false
                 }
               }
             }
@@ -8552,26 +6108,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
                 }
               }
             }
@@ -8596,7 +6132,7 @@
         "tags": [
           "dashboard"
         ],
-        "description": "Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e registros; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de registros do período; as 5 atividades mais recentes e os 10 últimos registros recebidos. O parâmetro days aceita de 7 a 365 dias.",
+        "description": "Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 10 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.",
         "parameters": [
           {
             "schema": {
@@ -9007,271 +6543,6 @@
           }
         }
       }
-    },
-    "/api/v1/ingest-tokens/": {
-      "get": {
-        "operationId": "listIngestTokens",
-        "summary": "Lista os tokens dos dispositivos da universidade",
-        "tags": [
-          "ingest-tokens"
-        ],
-        "description": "O banco guarda apenas o hash do segredo, então o token completo nunca aparece aqui: use o prefixo para identificá-lo. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/IngestToken"
-                      }
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createIngestToken",
-        "summary": "Cria um token para um dispositivo IoT",
-        "tags": [
-          "ingest-tokens"
-        ],
-        "description": "O token completo (`sc_<prefixo>_<segredo>`) é devolvido apenas nesta resposta e não pode ser recuperado depois, porque o banco guarda somente o hash do segredo. Informe activityId para restringir o dispositivo a uma única atividade. Requer UNIVERSITY_ADMIN.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "minLength": 3,
-                    "maxLength": 50
-                  },
-                  "activityId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "nullable": true
-                  }
-                },
-                "required": [
-                  "name"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Token criado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IngestTokenCreated"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Dados enviados não passaram na validação",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/ingest-tokens/{id}/revoke": {
-      "post": {
-        "operationId": "revokeIngestToken",
-        "summary": "Revoga um token de dispositivo",
-        "tags": [
-          "ingest-tokens"
-        ],
-        "description": "Mantém o histórico do token, mas passa a recusar novos envios com 401. Use quando um sensor for desativado ou o segredo vazar. Requer UNIVERSITY_ADMIN.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Token revogado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "revokedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "revokedAt"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Token revogado"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Token ausente, expirado ou inválido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UnauthorizedError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Sem permissão para a operação ou recurso de outra universidade",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ForbiddenError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Recurso não encontrado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NotFoundError"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Limite de requisições excedido",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RateLimitError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "servers": [
@@ -9306,20 +6577,12 @@
       "description": "As 17 categorias dos Objetivos de Desenvolvimento Sustentável (padrão do sistema) e as categorias próprias da universidade."
     },
     {
-      "name": "metrics",
-      "description": "Catálogo de tipos de medição da universidade e a configuração das medições de cada atividade."
-    },
-    {
       "name": "activities",
-      "description": "Projetos (registros contínuos) e ações (acontecimentos pontuais), com pin no mapa do campus, categorias e medições."
+      "description": "Projetos (com link externo) e ações (com movimentações), com pin no mapa do campus, categorias e responsáveis."
     },
     {
-      "name": "records",
-      "description": "Registros das medições lançados pela equipe"
-    },
-    {
-      "name": "ingest",
-      "description": "Envio de medições por dispositivos IoT usando token de ingestão"
+      "name": "movements",
+      "description": "Movimentações das ações: nome, descrição, quantidade e data do que foi feito. Não são editadas nem excluídas."
     },
     {
       "name": "dashboard",
@@ -9330,12 +6593,8 @@
       "description": "URLs pré-assinadas para enviar imagens ao bucket R2"
     },
     {
-      "name": "ingest-tokens",
-      "description": "Tokens dos dispositivos que enviam medições"
-    },
-    {
       "name": "public",
-      "description": "Rotas abertas usadas pelo mapa público e pelo dashboard público das atividades. Devolvem apenas atividades com isPublic = true e status diferente de DRAFT."
+      "description": "Rotas abertas usadas pelo mapa público e pela página pública das atividades. Devolvem apenas atividades com isPublic = true e status diferente de DRAFT."
     }
   ],
   "externalDocs": {

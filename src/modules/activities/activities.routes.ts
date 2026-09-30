@@ -1,7 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { z } from 'zod'
 import { NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
@@ -12,11 +11,7 @@ import {
   skipTake,
   slugParamsSchema,
 } from '../../schemas/common.js'
-import {
-  activityDashboardSchema,
-  activityDetailSchema,
-  activityMapItemSchema,
-} from '../../schemas/entities.js'
+import { activityDetailSchema, activityMapItemSchema } from '../../schemas/entities.js'
 import {
   collection,
   errorResponses,
@@ -25,10 +20,8 @@ import {
   tenantResourceErrors,
 } from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
-import { buildActivityDashboard } from './activity-dashboard.js'
 import {
   createActivitySchema,
-  dashboardQuerySchema,
   listActivitiesQuerySchema,
   locationSchema,
   updateActivitySchema,
@@ -39,23 +32,17 @@ import {
   assertRoleCanManageActivity,
   assertRoleCanManageKind,
   assertResponsiblesBelong,
-  resolveMetricsInput,
+  resolveExternalUrl,
   serializeActivity,
+  withMovementTotal,
+  withMovementTotals,
 } from './activities.service.js'
 
-function csvCell(value: string | number | boolean | null | undefined): string {
-  if (value === null || value === undefined) return ''
-
-  const text = String(value)
-
-  return /["\n\r,;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
-
 function buildOrderBy(
-  sort: 'recent' | 'title' | 'records',
+  sort: 'recent' | 'title' | 'movements',
 ): Prisma.ActivityOrderByWithRelationInput {
   if (sort === 'title') return { title: 'asc' }
-  if (sort === 'records') return { records: { _count: 'desc' } }
+  if (sort === 'movements') return { movements: { _count: 'desc' } }
   return { createdAt: 'desc' }
 }
 
@@ -72,7 +59,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listActivities',
         summary: 'Lista as atividades da universidade atual',
         description:
-          'Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas.',
+          'Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.',
         querystring: listActivitiesQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -139,7 +126,9 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         prisma.activity.count({ where }),
       ])
 
-      return { data: rows.map(serializeActivity), meta: buildMeta(total, pagination) }
+      const data = await withMovementTotals(rows.map(serializeActivity))
+
+      return { data, meta: buildMeta(total, pagination) }
     },
   )
 
@@ -188,6 +177,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
           summary: true,
           kind: true,
           status: true,
+          externalUrl: true,
           mapX: true,
           mapY: true,
           locationLabel: true,
@@ -233,7 +223,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       if (!activity) throw new NotFoundError('Activity')
 
-      return serializeActivity(activity)
+      return withMovementTotal(serializeActivity(activity))
     },
   )
 
@@ -245,7 +235,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getActivity',
         summary: 'Busca uma atividade pelo id',
         description:
-          'Devolve a atividade com categorias, medições configuradas (e a contagem de registros de cada uma), responsável e dados da universidade.',
+          'Devolve a atividade com categorias, responsáveis, dados da universidade, a quantidade de movimentações e a soma das quantidades movimentadas.',
         params: idParamsSchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -264,44 +254,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       if (!activity) throw new NotFoundError('Activity')
 
-      return serializeActivity(activity)
-    },
-  )
-
-  typed.get(
-    '/:id/dashboard',
-    {
-      schema: {
-        tags: ['activities'],
-        operationId: 'getActivityDashboard',
-        summary: 'Dados agregados de uma atividade para os gráficos',
-        description:
-          'Para cada medição devolve total, média, mínimo, máximo, último valor, quantidade de registros e a série temporal agrupada por hora, dia, semana ou mês. O campo highlight já traz o valor consolidado conforme a agregação configurada na medição, que é o número exibido nos cartões.',
-        params: idParamsSchema,
-        querystring: dashboardQuerySchema,
-        security: [{ bearerAuth: [] }],
-        response: {
-          200: activityDashboardSchema,
-          ...tenantResourceErrors,
-        },
-      },
-    },
-    async (request) => {
-      const universityId = request.tenantId()
-
-      const activity = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true },
-      })
-
-      if (!activity) throw new NotFoundError('Activity')
-
-      return buildActivityDashboard({
-        activityId: activity.id,
-        granularity: request.query.granularity,
-        from: request.query.from,
-        to: request.query.to,
-      })
+      return withMovementTotal(serializeActivity(activity))
     },
   )
 
@@ -314,7 +267,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'createActivity',
         summary: 'Cria uma atividade (projeto ou ação)',
         description:
-          'Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. As medições podem apontar para um tipo do catálogo (templateId) ou ser definidas manualmente; a chave (key) é gerada a partir do nome e é o que os dispositivos usam ao enviar registros. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
+          'Exige ao menos uma categoria, que precisa ser dos ODS padrão ou da própria universidade. O local é opcional: envie mapX e mapY em porcentagem (0 a 100) da imagem do mapa, obtidos do clique no mapa do campus. Projetos exigem externalUrl (link http/https do projeto); em ações o link é ignorado. Publica activity.created no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         body: createActivitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -325,9 +278,11 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const universityId = request.tenantId()
-      const { categoryIds, metrics, responsibleIds, ...data } = request.body
+      const { categoryIds, responsibleIds, externalUrl, ...data } = request.body
 
       assertRoleCanManageKind(request.auth!.role, data.kind)
+
+      const resolvedUrl = resolveExternalUrl(data.kind, externalUrl)
 
       await assertCategoriesAvailable(universityId, categoryIds)
       await assertResponsiblesBelong(universityId, responsibleIds)
@@ -337,11 +292,10 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         return Boolean(found)
       })
 
-      const metricsData = await resolveMetricsInput(universityId, metrics)
-
       const activity = await prisma.activity.create({
         data: {
           ...data,
+          externalUrl: resolvedUrl,
           slug,
           universityId,
           createdById: request.auth!.userId,
@@ -349,7 +303,6 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
           ...(responsibleIds.length
             ? { responsibles: { create: responsibleIds.map((userId) => ({ userId })) } }
             : {}),
-          ...(metricsData.length ? { metrics: { create: metricsData } } : {}),
         },
         include: activityInclude,
       })
@@ -361,7 +314,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: activity.id, slug: activity.slug },
       })
 
-      return reply.status(201).send(serializeActivity(activity))
+      return reply.status(201).send(await withMovementTotal(serializeActivity(activity)))
     },
   )
 
@@ -374,7 +327,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateActivity',
         summary: 'Atualiza uma atividade',
         description:
-          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. As medições são mantidas por rotas próprias em /metrics. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
+          'Todos os campos são opcionais. Enviar categoryIds substitui a lista de categorias por completo, e enviar responsibleIds substitui a lista de responsáveis. Quando o tipo final for PROJECT, a atividade precisa ter externalUrl (enviado agora ou já gravado); ao virar ACTION o link é apagado. Publica activity.updated no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
         params: idParamsSchema,
         body: updateActivitySchema,
         security: [{ bearerAuth: [] }],
@@ -389,16 +342,21 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       const current = await prisma.activity.findFirst({
         where: { id: request.params.id, universityId },
-        select: { id: true },
+        select: { id: true, kind: true, externalUrl: true },
       })
 
       if (!current) throw new NotFoundError('Activity')
 
       await assertRoleCanManageActivity(request.auth!.role, current.id)
 
-      const { categoryIds, responsibleIds, ...data } = request.body
+      const { categoryIds, responsibleIds, externalUrl, ...data } = request.body
 
       if (data.kind) assertRoleCanManageKind(request.auth!.role, data.kind)
+
+      const resolvedUrl = resolveExternalUrl(
+        data.kind ?? current.kind,
+        externalUrl === undefined ? current.externalUrl : externalUrl,
+      )
 
       if (categoryIds) await assertCategoriesAvailable(universityId, categoryIds)
       await assertResponsiblesBelong(universityId, responsibleIds)
@@ -407,6 +365,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         where: { id: current.id },
         data: {
           ...data,
+          externalUrl: resolvedUrl,
           ...(categoryIds
             ? {
                 categories: {
@@ -434,7 +393,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: activity.id, slug: activity.slug },
       })
 
-      return serializeActivity(activity)
+      return withMovementTotal(serializeActivity(activity))
     },
   )
 
@@ -482,66 +441,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         payload: { id: activity.id },
       })
 
-      return serializeActivity(activity)
-    },
-  )
-
-  typed.get(
-    '/:id/records/export',
-    {
-      schema: {
-        tags: ['activities'],
-        operationId: 'exportActivityRecords',
-        summary: 'Exporta os registros de uma atividade em CSV',
-        description:
-          'Devolve `text/csv` (não JSON) com as colunas recorded_at, metric_key, metric_label, unit, numeric_value, text_value, bool_value, source e note, ordenadas por data. Use from e to para limitar o período.',
-        params: idParamsSchema,
-        querystring: z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }),
-        security: [{ bearerAuth: [] }],
-      },
-    },
-    async (request, reply) => {
-      const universityId = request.tenantId()
-
-      const activity = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
-        select: { id: true, slug: true },
-      })
-
-      if (!activity) throw new NotFoundError('Activity')
-
-      const records = await prisma.activityRecord.findMany({
-        where: {
-          activityId: activity.id,
-          ...(request.query.from ? { recordedAt: { gte: request.query.from } } : {}),
-          ...(request.query.to ? { recordedAt: { lte: request.query.to } } : {}),
-        },
-        include: { metric: { select: { key: true, label: true, unit: true } } },
-        orderBy: { recordedAt: 'asc' },
-      })
-
-      const header =
-        'recorded_at,metric_key,metric_label,unit,numeric_value,text_value,bool_value,source,note'
-      const lines = records.map((record) =>
-        [
-          record.recordedAt.toISOString(),
-          record.metric.key,
-          record.metric.label,
-          record.metric.unit,
-          record.numericValue,
-          record.textValue,
-          record.boolValue,
-          record.source,
-          record.note,
-        ]
-          .map(csvCell)
-          .join(','),
-      )
-
-      reply.header('content-type', 'text/csv; charset=utf-8')
-      reply.header('content-disposition', `attachment; filename="${activity.slug}-records.csv"`)
-
-      return `\ufeff${[header, ...lines].join('\r\n')}`
+      return withMovementTotal(serializeActivity(activity))
     },
   )
 }

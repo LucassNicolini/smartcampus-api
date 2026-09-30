@@ -21,7 +21,6 @@ import {
   slugParamsSchema,
 } from '../../schemas/common.js'
 import { publish } from '../../ws/hub.js'
-import { defaultMetricTemplates } from '../metrics/default-templates.js'
 
 const universityBaseSchema = z.object({
   name: z.string().min(3).max(80),
@@ -161,7 +160,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'createUniversity',
         summary: 'Cria uma universidade e, opcionalmente, o primeiro administrador',
         description:
-          'Exclusivo do SUPER_ADMIN. Gera o slug a partir do nome (ou usa o slug informado), cria os 12 tipos de medição padrão para a nova universidade e, se o objeto admin for enviado, também o usuário UNIVERSITY_ADMIN inicial. As 17 categorias dos ODS são compartilhadas pelo sistema e já ficam disponíveis.',
+          'Exclusivo do SUPER_ADMIN. Gera o slug a partir do nome (ou usa o slug informado), cria a universidade e, se o objeto admin for enviado, também o usuário UNIVERSITY_ADMIN inicial. As 17 categorias dos ODS são compartilhadas pelo sistema e já ficam disponíveis.',
         body: createUniversitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -192,14 +191,6 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
 
       const university = await prisma.$transaction(async (tx) => {
         const record = await tx.university.create({ data: { ...data, slug: uniqueSlug } })
-
-        await tx.metricTemplate.createMany({
-          data: defaultMetricTemplates.map((template) => ({
-            ...template,
-            universityId: record.id,
-          })),
-          skipDuplicates: true,
-        })
 
         if (admin && adminEmail && adminPasswordHash) {
           await tx.user.create({

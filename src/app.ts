@@ -56,8 +56,6 @@ export async function buildApp(): Promise<FastifyInstance> {
     max: env.RATE_LIMIT_MAX,
     timeWindow: env.RATE_LIMIT_WINDOW,
     keyGenerator: (request) => {
-      const apiKey = request.headers['x-api-key']
-      if (typeof apiKey === 'string' && apiKey.length > 0) return `key:${apiKey}`
       const authorization = request.headers.authorization
       if (typeof authorization === 'string' && authorization.length > 0) {
         return `auth:${authorization.slice(-32)}`

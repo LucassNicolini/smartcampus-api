@@ -4,13 +4,14 @@ import { z } from 'zod'
 import { prisma } from '../../lib/prisma.js'
 import { dashboardOverviewSchema } from '../../schemas/entities.js'
 import { tenantErrors } from '../../schemas/responses.js'
-import { serializeActivity } from '../activities/activities.service.js'
+import { movementSelect } from '../movements/movements.schemas.js'
+import { serializeActivity, withMovementTotals } from '../activities/activities.service.js'
 
 const overviewQuerySchema = z.object({
   days: z.coerce.number().int().min(7).max(365).default(30),
 })
 
-type SeriesRow = { bucket: Date; total: bigint }
+type SeriesRow = { bucket: Date; total: bigint; quantity: number | null }
 
 export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
   const typed = app.withTypeProvider<ZodTypeProvider>()
@@ -25,7 +26,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getDashboardOverview',
         summary: 'Indicadores consolidados da universidade',
         description:
-          'Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e registros; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de registros do período; as 5 atividades mais recentes e os 10 últimos registros recebidos. O parâmetro days aceita de 7 a 365 dias.',
+          'Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 10 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.',
         querystring: overviewQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -45,10 +46,10 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         pinned,
         users,
         customCategories,
-        recordsTotal,
-        recordsInPeriod,
+        movementsTotal,
+        movementsInPeriod,
         recentActivities,
-        recentRecords,
+        recentMovements,
         topCategories,
         series,
       ] = await Promise.all([
@@ -64,9 +65,9 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         }),
         prisma.user.count({ where: { universityId, isActive: true } }),
         prisma.category.count({ where: { universityId } }),
-        prisma.activityRecord.count({ where: { activity: { universityId } } }),
-        prisma.activityRecord.count({
-          where: { activity: { universityId }, recordedAt: { gte: since } },
+        prisma.activityMovement.count({ where: { activity: { universityId } } }),
+        prisma.activityMovement.count({
+          where: { activity: { universityId }, movedAt: { gte: since } },
         }),
         prisma.activity.findMany({
           where: { universityId },
@@ -80,15 +81,15 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
                 },
               },
             },
-            _count: { select: { records: true } },
+            _count: { select: { movements: true } },
           },
         }),
-        prisma.activityRecord.findMany({
+        prisma.activityMovement.findMany({
           where: { activity: { universityId } },
-          orderBy: { recordedAt: 'desc' },
+          orderBy: [{ movedAt: 'desc' }, { createdAt: 'desc' }],
           take: 10,
-          include: {
-            metric: { select: { key: true, label: true, unit: true } },
+          select: {
+            ...movementSelect,
             activity: { select: { id: true, slug: true, title: true } },
           },
         }),
@@ -108,10 +109,10 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           },
         }),
         prisma.$queryRaw<SeriesRow[]>`
-          SELECT date_trunc('day', r."recordedAt") AS bucket, COUNT(*) AS total
-          FROM "ActivityRecord" r
-          INNER JOIN "Activity" a ON a."id" = r."activityId"
-          WHERE a."universityId" = ${universityId}::uuid AND r."recordedAt" >= ${since}
+          SELECT date_trunc('day', m."movedAt") AS bucket, COUNT(*) AS total, SUM(m."quantity") AS quantity
+          FROM "ActivityMovement" m
+          INNER JOIN "Activity" a ON a."id" = m."activityId"
+          WHERE a."universityId" = ${universityId}::uuid AND m."movedAt" >= ${since}
           GROUP BY 1
           ORDER BY 1 ASC
         `,
@@ -126,8 +127,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           pinnedOnMap: pinned,
           users,
           customCategories,
-          records: recordsTotal,
-          recordsInPeriod,
+          movements: movementsTotal,
+          movementsInPeriod,
         },
         byStatus: byStatus.map((item) => ({ status: item.status, total: item._count._all })),
         byKind: byKind.map((item) => ({ kind: item.kind, total: item._count._all })),
@@ -142,12 +143,13 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
             total: category._count.activities,
           }))
           .sort((a, b) => b.total - a.total),
-        recordsSeries: series.map((row) => ({
+        movementsSeries: series.map((row) => ({
           bucket: row.bucket.toISOString(),
           total: Number(row.total),
+          quantity: Number(row.quantity ?? 0),
         })),
-        recentActivities: recentActivities.map(serializeActivity),
-        recentRecords,
+        recentActivities: await withMovementTotals(recentActivities.map(serializeActivity)),
+        recentMovements,
       }
     },
   )

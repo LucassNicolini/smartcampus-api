@@ -5,7 +5,6 @@ import fp from 'fastify-plugin'
 import { env } from '../env.js'
 import { ForbiddenError, UnauthorizedError } from '../lib/errors.js'
 import { prisma } from '../lib/prisma.js'
-import { verifyPassword } from '../lib/password.js'
 
 export type AuthTokenPayload = {
   sub: string
@@ -33,12 +32,10 @@ declare module 'fastify' {
     authorize: (
       ...roles: UserRole[]
     ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>
-    authenticateIngest: (request: FastifyRequest, reply: FastifyReply) => Promise<void>
   }
 
   interface FastifyRequest {
     auth: AuthContext | null
-    ingest: { tokenId: string; universityId: string; activityId: string | null } | null
     tenantId: () => string
     optionalTenantId: () => string | null
     assertUniversity: (universityId: string) => void
@@ -56,7 +53,6 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
   await app.register(fastifyJwt, { secret: env.JWT_SECRET })
 
   app.decorateRequest('auth', null)
-  app.decorateRequest('ingest', null)
 
   app.decorateRequest('tenantId', function tenantId(this: FastifyRequest) {
     const resolved = this.optionalTenantId()
@@ -67,7 +63,6 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
   })
 
   app.decorateRequest('optionalTenantId', function optionalTenantId(this: FastifyRequest) {
-    if (this.ingest) return this.ingest.universityId
     if (!this.auth) return null
     if (this.auth.role !== 'SUPER_ADMIN') return this.auth.universityId
 
@@ -132,39 +127,4 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
         }
       },
   )
-
-  app.decorate('authenticateIngest', async (request: FastifyRequest, _reply: FastifyReply) => {
-    const header = request.headers['x-api-key']
-    const raw = typeof header === 'string' ? header : ''
-
-    if (!raw.startsWith('sc_')) throw new UnauthorizedError('Missing or malformed ingest token')
-
-    const [, prefix, secret] = raw.split('_')
-
-    if (!prefix || !secret) throw new UnauthorizedError('Malformed ingest token')
-
-    const candidates = await prisma.ingestToken.findMany({
-      where: { prefix, revokedAt: null },
-      select: { id: true, tokenHash: true, universityId: true, activityId: true },
-    })
-
-    for (const candidate of candidates) {
-      if (await verifyPassword(secret, candidate.tokenHash)) {
-        request.ingest = {
-          tokenId: candidate.id,
-          universityId: candidate.universityId,
-          activityId: candidate.activityId,
-        }
-
-        await prisma.ingestToken.update({
-          where: { id: candidate.id },
-          data: { lastUsedAt: new Date() },
-        })
-
-        return
-      }
-    }
-
-    throw new UnauthorizedError('Invalid ingest token')
-  })
 })

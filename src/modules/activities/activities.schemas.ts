@@ -1,29 +1,15 @@
 import { z } from 'zod'
-import { csvListSchema, hexColorSchema, paginationSchema } from '../../schemas/common.js'
+import { csvListSchema, paginationSchema } from '../../schemas/common.js'
 
 export const activityKindSchema = z.enum(['PROJECT', 'ACTION'])
 export const activityStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'])
-export const metricValueTypeSchema = z.enum(['NUMBER', 'INTEGER', 'BOOLEAN', 'TEXT'])
-export const metricAggregationSchema = z.enum(['SUM', 'AVG', 'MIN', 'MAX', 'LAST', 'COUNT'])
-export const metricChartTypeSchema = z.enum(['LINE', 'BAR', 'AREA'])
 
-export const activityMetricInputSchema = z.object({
-  templateId: z.string().uuid().optional().nullable(),
-  key: z
-    .string()
-    .min(2)
-    .max(60)
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens')
-    .optional(),
-  label: z.string().min(2).max(50),
-  unit: z.string().max(30).optional().nullable(),
-  valueType: metricValueTypeSchema.default('NUMBER'),
-  aggregation: metricAggregationSchema.default('SUM'),
-  chartType: metricChartTypeSchema.default('LINE'),
-  colorHex: hexColorSchema.default('#0f766e'),
-  targetValue: z.coerce.number().optional().nullable(),
-  position: z.coerce.number().int().min(0).default(0),
-})
+export const externalUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .url('Provide a valid URL')
+  .refine((value) => /^https?:\/\//i.test(value), 'The URL must start with http:// or https://')
 
 export const createActivitySchema = z.object({
   title: z.string().min(3).max(50),
@@ -31,6 +17,10 @@ export const createActivitySchema = z.object({
   description: z.string().max(400).optional().nullable(),
   kind: activityKindSchema.default('PROJECT'),
   status: activityStatusSchema.default('ACTIVE'),
+  externalUrl: externalUrlSchema
+    .optional()
+    .nullable()
+    .describe('Link externo do projeto. Obrigatório em projetos e ignorado em ações.'),
   locationLabel: z.string().max(50).optional().nullable(),
   mapX: z.coerce.number().min(0).max(100).optional().nullable(),
   mapY: z.coerce.number().min(0).max(100).optional().nullable(),
@@ -45,12 +35,10 @@ export const createActivitySchema = z.object({
       'Usuários responsáveis pela atividade. Enviar a lista substitui os responsáveis atuais.',
     ),
   categoryIds: z.array(z.string().uuid()).min(1, 'Select at least one category'),
-  metrics: z.array(activityMetricInputSchema).default([]),
 })
 
 export const updateActivitySchema = createActivitySchema
   .partial()
-  .omit({ metrics: true })
   .extend({ categoryIds: z.array(z.string().uuid()).min(1).optional() })
 
 export const locationSchema = z.object({
@@ -80,11 +68,5 @@ export const listActivitiesQuerySchema = paginationSchema.extend({
     .date()
     .optional()
     .describe('Traz apenas atividades que terminam nesta data ou antes'),
-  sort: z.enum(['recent', 'title', 'records']).default('recent'),
-})
-
-export const dashboardQuerySchema = z.object({
-  granularity: z.enum(['hour', 'day', 'week', 'month']).default('day'),
-  from: z.coerce.date().optional(),
-  to: z.coerce.date().optional(),
+  sort: z.enum(['recent', 'title', 'movements']).default('recent'),
 })

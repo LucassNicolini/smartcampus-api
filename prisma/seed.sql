@@ -7,8 +7,7 @@
 -- e execute o script inteiro. O banco precisa estar com as tabelas criadas
 -- (npm run prisma:migrate ou npm run db:push).
 --
--- Cria: as 17 categorias dos ODS, uma universidade,
--- os 12 tipos de medição dela e 3 usuários (um de cada perfil),
+-- Cria: as 17 categorias dos ODS, uma universidade e 3 usuários (um de cada perfil),
 -- todos com a senha smart@123456.
 --
 -- Pode rodar mais de uma vez: nada é duplicado. A universidade tem os dados
@@ -82,36 +81,7 @@ ON CONFLICT (slug) DO UPDATE SET
   "isActive" = true,
   "updatedAt" = now();
 
--- 3. Catálogo de tipos de medição da universidade (chuva, energia, vento, resíduos...).
---    É o que as atividades usam para saber qual tipo de registro estão recebendo.
-INSERT INTO "MetricTemplate" (
-  id, "universityId", slug, name, description, unit, "valueType", "aggregation",
-  "chartType", "colorHex", "createdAt", "updatedAt"
-)
-SELECT
-  gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.description, dados.unit,
-  dados."valueType"::"MetricValueType", dados.aggregation::"MetricAggregation",
-  dados."chartType"::"MetricChartType", dados."colorHex", now(), now()
-FROM "University" universidade
-CROSS JOIN (
-  VALUES
-    ('rainfall', 'Rainfall', 'Volume of rain collected by the sensor', 'mm', 'NUMBER', 'SUM', 'BAR', '#0284c7'),
-    ('electricity-consumption', 'Electricity consumption', 'Electric energy consumed in the measured period', 'kWh', 'NUMBER', 'SUM', 'AREA', '#f59e0b'),
-    ('energy-generation', 'Energy generation', 'Energy produced by renewable sources', 'kWh', 'NUMBER', 'SUM', 'AREA', '#84cc16'),
-    ('wind-speed', 'Wind speed', 'Average wind speed measured by the station', 'm/s', 'NUMBER', 'AVG', 'LINE', '#14b8a6'),
-    ('temperature', 'Temperature', 'Ambient temperature', 'C', 'NUMBER', 'AVG', 'LINE', '#ef4444'),
-    ('air-humidity', 'Air humidity', 'Relative air humidity', '%', 'NUMBER', 'AVG', 'LINE', '#38bdf8'),
-    ('water-consumption', 'Water consumption', 'Volume of water consumed in the period', 'm3', 'NUMBER', 'SUM', 'BAR', '#3b82f6'),
-    ('recycled-waste', 'Recycled waste', 'Weight of waste sent to recycling', 'kg', 'NUMBER', 'SUM', 'BAR', '#22c55e'),
-    ('electronic-waste', 'Electronic waste', 'Weight of electronic waste collected', 'kg', 'NUMBER', 'SUM', 'BAR', '#8b5cf6'),
-    ('co2-avoided', 'CO2 avoided', 'Estimated carbon emissions avoided', 'kgCO2e', 'NUMBER', 'SUM', 'AREA', '#64748b'),
-    ('participants', 'Participants', 'People involved in the action', 'people', 'INTEGER', 'SUM', 'BAR', '#d946ef'),
-    ('trees-planted', 'Trees planted', 'Number of seedlings planted', 'units', 'INTEGER', 'SUM', 'BAR', '#16a34a')
-) AS dados(slug, name, description, unit, "valueType", aggregation, "chartType", "colorHex")
-WHERE universidade.slug = 'smart-campus'
-ON CONFLICT ("universityId", slug) DO NOTHING;
-
--- 4. Usuários para entrar no sistema: um administrador, um editor e um visualizador.
+-- 3. Usuários para entrar no sistema: um de cada perfil.
 --    Senha dos três: smart@123456
 --    O hash abaixo é bcrypt; para trocar a senha rode npm run db:seed:sql novamente
 --    depois de alterar seedPassword em prisma/seed-data.ts.
@@ -125,9 +95,9 @@ SELECT
 FROM "University" universidade
 CROSS JOIN (
   VALUES
-    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'UNIVERSITY_ADMIN'),
-    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'PROJECT_MANAGER'),
-    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$de8pN1d8OJlsF9ls5c0UZ.R5VomVpNQzZcgc4oO0uAMYOvo7hByB.', 'ACTION_MANAGER')
+    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'UNIVERSITY_ADMIN'),
+    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'PROJECT_MANAGER'),
+    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'ACTION_MANAGER')
 ) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = 'smart-campus'
 ON CONFLICT (email) DO UPDATE SET

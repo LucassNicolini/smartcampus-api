@@ -1,13 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import bcrypt from 'bcryptjs'
-import {
-  seedMetricTemplates,
-  seedPassword,
-  seedSdgCategories,
-  seedUniversity,
-  seedUsers,
-} from './seed-data.js'
+import { seedPassword, seedSdgCategories, seedUniversity, seedUsers } from './seed-data.js'
 
 const target = resolve(process.argv[2] ?? 'prisma/seed.sql')
 
@@ -39,25 +33,6 @@ const categoryRows = seedSdgCategories
   )
   .join(',\n')
 
-const metricRows = seedMetricTemplates
-  .map((template) =>
-    [
-      '    (',
-      [
-        text(template.slug),
-        text(template.name),
-        text(template.description),
-        text(template.unit),
-        text(template.valueType),
-        text(template.aggregation),
-        text(template.chartType),
-        text(template.colorHex),
-      ].join(', '),
-      ')',
-    ].join(''),
-  )
-  .join(',\n')
-
 const userRows = seedUsers
   .map((user) =>
     [
@@ -83,8 +58,7 @@ const sql = `-- Smart Campus | seed do banco de dados
 -- e execute o script inteiro. O banco precisa estar com as tabelas criadas
 -- (npm run prisma:migrate ou npm run db:push).
 --
--- Cria: as 17 categorias dos ODS, uma universidade,
--- os ${seedMetricTemplates.length} tipos de medição dela e ${seedUsers.length} usuários (um de cada perfil),
+-- Cria: as 17 categorias dos ODS, uma universidade e ${seedUsers.length} usuários (um de cada perfil),
 -- todos com a senha ${seedPassword}.
 --
 -- Pode rodar mais de uma vez: nada é duplicado. A universidade tem os dados
@@ -142,25 +116,7 @@ ON CONFLICT (slug) DO UPDATE SET
   "isActive" = true,
   "updatedAt" = now();
 
--- 3. Catálogo de tipos de medição da universidade (chuva, energia, vento, resíduos...).
---    É o que as atividades usam para saber qual tipo de registro estão recebendo.
-INSERT INTO "MetricTemplate" (
-  id, "universityId", slug, name, description, unit, "valueType", "aggregation",
-  "chartType", "colorHex", "createdAt", "updatedAt"
-)
-SELECT
-  gen_random_uuid(), universidade.id, dados.slug, dados.name, dados.description, dados.unit,
-  dados."valueType"::"MetricValueType", dados.aggregation::"MetricAggregation",
-  dados."chartType"::"MetricChartType", dados."colorHex", now(), now()
-FROM "University" universidade
-CROSS JOIN (
-  VALUES
-${metricRows}
-) AS dados(slug, name, description, unit, "valueType", aggregation, "chartType", "colorHex")
-WHERE universidade.slug = ${text(seedUniversity.slug)}
-ON CONFLICT ("universityId", slug) DO NOTHING;
-
--- 4. Usuários para entrar no sistema: um administrador, um editor e um visualizador.
+-- 3. Usuários para entrar no sistema: um de cada perfil.
 --    Senha dos três: ${seedPassword}
 --    O hash abaixo é bcrypt; para trocar a senha rode npm run db:seed:sql novamente
 --    depois de alterar seedPassword em prisma/seed-data.ts.
@@ -204,5 +160,5 @@ ORDER BY usuario.role;
 await writeFile(target, sql, 'utf8')
 
 process.stdout.write(
-  `seed.sql gerado em ${target} (${seedSdgCategories.length} ODS, ${seedMetricTemplates.length} tipos de medição, ${seedUsers.length} usuários)\n`,
+  `seed.sql gerado em ${target} (${seedSdgCategories.length} ODS, ${seedUsers.length} usuários)\n`,
 )

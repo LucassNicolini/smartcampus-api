@@ -1,12 +1,9 @@
 import type { WebSocket } from 'ws'
 
 export type RealtimeEvent =
-  | 'record.created'
-  | 'record.updated'
+  | 'movement.created'
   | 'activity.created'
   | 'activity.updated'
-  | 'metric.created'
-  | 'metric.updated'
   | 'category.changed'
   | 'university.updated'
 
@@ -24,6 +21,14 @@ const sockets = new Map<WebSocket, Set<string>>()
 
 export function universityChannel(universityId: string): string {
   return `university:${universityId}`
+}
+
+/**
+ * Canal aberto (sem token) usado pelo mapa público. Recebe só o nome do evento e os ids,
+ * sem payload, para as telas públicas saberem quando buscar os dados de novo.
+ */
+export function publicUniversityChannel(universityId: string): string {
+  return `public-university:${universityId}`
 }
 
 export function activityChannel(activityId: string): string {
@@ -93,6 +98,7 @@ export function publish(input: {
   }
 
   send(universityChannel(input.universityId), message)
+  send(publicUniversityChannel(input.universityId), { ...message, payload: undefined })
 
   if (input.activityId) {
     send(activityChannel(input.activityId), message)

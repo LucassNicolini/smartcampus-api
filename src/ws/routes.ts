@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import {
   activityChannel,
+  publicUniversityChannel,
   removeSocket,
   subscribe,
   subscriptionsOf,
@@ -111,6 +112,9 @@ export async function websocketRoutes(app: FastifyInstance): Promise<void> {
 
     if (universityId && canAccessUniversity(user, universityId)) {
       subscribe(socket, universityChannel(universityId))
+    } else if (universityId && !activityId) {
+      // Visitante do mapa público: recebe os avisos da universidade, sem dados.
+      subscribe(socket, publicUniversityChannel(universityId))
     }
 
     socket.send(

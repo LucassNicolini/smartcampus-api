@@ -17,27 +17,21 @@ export const openApiTags = [
       'As 17 categorias dos Objetivos de Desenvolvimento Sustentável (padrão do sistema) e as categorias próprias da universidade.',
   },
   {
-    name: 'metrics',
-    description:
-      'Catálogo de tipos de medição da universidade e a configuração das medições de cada atividade.',
-  },
-  {
     name: 'activities',
     description:
-      'Projetos (registros contínuos) e ações (acontecimentos pontuais), com pin no mapa do campus, categorias e medições.',
+      'Projetos (com link externo) e ações (com movimentações), com pin no mapa do campus, categorias e responsáveis.',
   },
-  { name: 'records', description: 'Registros das medições lançados pela equipe' },
   {
-    name: 'ingest',
-    description: 'Envio de medições por dispositivos IoT usando token de ingestão',
+    name: 'movements',
+    description:
+      'Movimentações das ações: nome, descrição, quantidade e data do que foi feito. Não são editadas nem excluídas.',
   },
   { name: 'dashboard', description: 'Indicadores consolidados da universidade' },
   { name: 'uploads', description: 'URLs pré-assinadas para enviar imagens ao bucket R2' },
-  { name: 'ingest-tokens', description: 'Tokens dos dispositivos que enviam medições' },
   {
     name: 'public',
     description:
-      'Rotas abertas usadas pelo mapa público e pelo dashboard público das atividades. Devolvem apenas atividades com isPublic = true e status diferente de DRAFT.',
+      'Rotas abertas usadas pelo mapa público e pela página pública das atividades. Devolvem apenas atividades com isPublic = true e status diferente de DRAFT.',
   },
 ]
 
@@ -54,35 +48,32 @@ O token **expira à meia-noite do dia em que foi criado**, no fuso da universida
 (\`University.timezone\`, ou \`DEFAULT_TIMEZONE\` quando o usuário não tem universidade). Depois
 disso as rotas protegidas devolvem \`401\` e é preciso entrar novamente.
 
-Dispositivos IoT não usam JWT: eles enviam o token de ingestão no header \`x-api-key\`
-(formato \`sc_<prefixo>_<segredo>\`), criado em \`POST /api/v1/ingest-tokens\`.
-
 ## Isolamento entre universidades
 
 A universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e
-gravação é filtrada por ela, inclusive nas sub-rotas de medições e registros. Um
+gravação é filtrada por ela, inclusive nas movimentações das ações. Um
 \`SUPER_ADMIN\` (sem universidade) pode escolher o tenant enviando o header \`x-university-id\`.
 
 ## Perfis de acesso
 
 | Perfil | Pode |
 | --- | --- |
-| \`UNIVERSITY_ADMIN\` | Configurar a universidade, usuários, categorias, atividades e tokens |
-| \`ACTION_MANAGER\` | Gerenciar as **ações** da universidade (e os registros delas) |
-| \`PROJECT_MANAGER\` | Gerenciar os **projetos** da universidade (e os registros deles) |
+| \`UNIVERSITY_ADMIN\` | Configurar a universidade, usuários, categorias e atividades |
+| \`ACTION_MANAGER\` | Gerenciar as **ações** da universidade (e lançar as movimentações delas) |
+| \`PROJECT_MANAGER\` | Gerenciar os **projetos** da universidade |
 | \`SUPER_ADMIN\` | Criar universidades e atuar em qualquer tenant |
 
 O seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo
 cadastra. A leitura é liberada para os três; a diferença está na escrita: um \`ACTION_MANAGER\`
-só cria e altera atividades do tipo \`ACTION\` (com os registros e as medições delas), e um
+só cria e altera atividades do tipo \`ACTION\` (e lança as movimentações delas), e um
 \`PROJECT_MANAGER\` só as do tipo \`PROJECT\`. O \`SUPER_ADMIN\` continua existindo para operar
 várias universidades, mas nenhum usuário desse tipo é criado automaticamente.
 
 ## Rate limit
 
 Limite global de ${env.RATE_LIMIT_MAX} requisições por ${env.RATE_LIMIT_WINDOW}, com chave por
-token/api-key e, na ausência deles, por IP. Rotas sensíveis têm limites próprios (login 10/min,
-troca de senha 5/5min, upload 60/min, registros manuais 600/min, ingestão IoT 1200/min,
+token e, na ausência dele, por IP. Rotas sensíveis têm limites próprios (login 10/min,
+troca de senha 5/5min, upload 60/min, movimentações 120/min,
 rotas públicas 120–240/min). Ao exceder, a resposta é \`429\` com o código
 \`RATE_LIMIT_EXCEEDED\`.
 
@@ -91,8 +82,8 @@ rotas públicas 120–240/min). Ao exceder, a resposta é \`429\` com o código
 O WebSocket fica fora do OpenAPI, em \`ws://localhost:${env.PORT}/ws\`. Assine por query string
 (\`?universitySlug=...&activitySlug=...\`, ou \`?universityId=...&token=<jwt>\`) ou enviando
 \`{ "type": "subscribe", "activityId": "<uuid>" }\`. O canal \`activity:<id>\` é liberado sem token
-quando a atividade é pública; \`university:<id>\` exige JWT da própria universidade. Cada registro
-gravado publica \`record.created\`, o que permite atualizar os dashboards sem reload.
+quando a atividade é pública; \`university:<id>\` exige JWT da própria universidade. Cada movimentação
+lançada publica \`movement.created\`, o que permite atualizar as telas sem reload.
 
 ## Erros
 
@@ -125,12 +116,6 @@ export const swaggerOptions: FastifyDynamicSwaggerOptions = {
           scheme: 'bearer',
           bearerFormat: 'JWT',
           description: 'JWT devolvido por POST /api/v1/auth/login',
-        },
-        ingestKey: {
-          type: 'apiKey',
-          name: 'x-api-key',
-          in: 'header',
-          description: 'Token de ingestão no formato sc_<prefixo>_<segredo>',
         },
       },
     },

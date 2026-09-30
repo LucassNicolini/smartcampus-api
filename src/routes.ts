@@ -7,10 +7,8 @@ import { activitiesRoutes } from './modules/activities/activities.routes.js'
 import { authRoutes } from './modules/auth/auth.routes.js'
 import { categoriesRoutes } from './modules/categories/categories.routes.js'
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js'
-import { metricsRoutes } from './modules/metrics/metrics.routes.js'
+import { allMovementsRoutes, movementsRoutes } from './modules/movements/movements.routes.js'
 import { publicRoutes } from './modules/public/public.routes.js'
-import { ingestRoutes, recordsRoutes } from './modules/records/records.routes.js'
-import { tokensRoutes } from './modules/tokens/tokens.routes.js'
 import { universitiesRoutes } from './modules/universities/universities.routes.js'
 import { uploadsRoutes } from './modules/uploads/uploads.routes.js'
 import { usersRoutes } from './modules/users/users.routes.js'
@@ -53,10 +51,8 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   await app.register(usersRoutes, { prefix: '/users' })
   await app.register(categoriesRoutes, { prefix: '/categories' })
   await app.register(activitiesRoutes, { prefix: '/activities' })
-  await app.register(metricsRoutes, { prefix: '/metrics' })
-  await app.register(recordsRoutes, { prefix: '/records' })
-  await app.register(ingestRoutes, { prefix: '/ingest' })
+  await app.register(movementsRoutes, { prefix: '/activities' })
+  await app.register(allMovementsRoutes, { prefix: '/movements' })
   await app.register(dashboardRoutes, { prefix: '/dashboard' })
   await app.register(uploadsRoutes, { prefix: '/uploads' })
-  await app.register(tokensRoutes, { prefix: '/ingest-tokens' })
 }
