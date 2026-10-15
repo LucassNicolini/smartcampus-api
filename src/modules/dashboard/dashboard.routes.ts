@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
+import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma.js'
+import { activityAccessWhere, isAdministrator, managedActivityKind } from '../../lib/permissions.js'
 import { dashboardOverviewSchema } from '../../schemas/entities.js'
 import { tenantErrors } from '../../schemas/responses.js'
 import { movementSelect } from '../movements/movements.schemas.js'
@@ -26,7 +28,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getDashboardOverview',
         summary: 'Indicadores consolidados da universidade',
         description:
-          'Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 10 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.',
+          'Para gestores, todos os indicadores consideram apenas atividades do seu tipo às quais estão vinculados como responsáveis. Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 5 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.',
         querystring: overviewQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -37,6 +39,16 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request) => {
       const universityId = request.tenantId()
+      const activityWhere = activityAccessWhere(request.auth!, universityId)
+      const movementWhere = { activity: activityWhere }
+      const administrator = isAdministrator(request.auth!.role)
+      const seriesAccess = administrator
+        ? Prisma.empty
+        : Prisma.sql`AND a."kind" = ${managedActivityKind(request.auth!.role)}::"ActivityKind"
+            AND EXISTS (
+              SELECT 1 FROM "ActivityResponsible" r
+              WHERE r."activityId" = a."id" AND r."userId" = ${request.auth!.userId}::uuid
+            )`
       const since = new Date(Date.now() - request.query.days * 24 * 60 * 60 * 1000)
 
       const [
@@ -53,24 +65,35 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         topCategories,
         series,
       ] = await Promise.all([
-        prisma.activity.count({ where: { universityId } }),
-        prisma.activity.groupBy({ by: ['kind'], where: { universityId }, _count: { _all: true } }),
+        prisma.activity.count({ where: activityWhere }),
+        prisma.activity.groupBy({ by: ['kind'], where: activityWhere, _count: { _all: true } }),
         prisma.activity.groupBy({
           by: ['status'],
-          where: { universityId },
+          where: activityWhere,
           _count: { _all: true },
         }),
         prisma.activity.count({
-          where: { universityId, mapX: { not: null }, mapY: { not: null } },
+          where: { ...activityWhere, mapX: { not: null }, mapY: { not: null } },
         }),
-        prisma.user.count({ where: { universityId, isActive: true } }),
-        prisma.category.count({ where: { universityId } }),
-        prisma.activityMovement.count({ where: { activity: { universityId } } }),
+        prisma.user.count({
+          where: {
+            universityId,
+            isActive: true,
+            ...(!administrator ? { responsibleFor: { some: { activity: activityWhere } } } : {}),
+          },
+        }),
+        prisma.category.count({
+          where: {
+            universityId,
+            ...(!administrator ? { activities: { some: { activity: activityWhere } } } : {}),
+          },
+        }),
+        prisma.activityMovement.count({ where: movementWhere }),
         prisma.activityMovement.count({
-          where: { activity: { universityId }, movedAt: { gte: since } },
+          where: { ...movementWhere, movedAt: { gte: since } },
         }),
         prisma.activity.findMany({
-          where: { universityId },
+          where: activityWhere,
           orderBy: { createdAt: 'desc' },
           take: 5,
           include: {
@@ -85,9 +108,9 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           },
         }),
         prisma.activityMovement.findMany({
-          where: { activity: { universityId } },
+          where: movementWhere,
           orderBy: [{ movedAt: 'desc' }, { createdAt: 'desc' }],
-          take: 10,
+          take: 5,
           select: {
             ...movementSelect,
             activity: { select: { id: true, slug: true, title: true } },
@@ -96,7 +119,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         prisma.category.findMany({
           where: {
             OR: [{ universityId }, { universityId: null, isSystem: true }],
-            activities: { some: { activity: { universityId } } },
+            activities: { some: { activity: activityWhere } },
           },
           select: {
             id: true,
@@ -105,7 +128,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
             colorHex: true,
             iconUrl: true,
             sdgNumber: true,
-            _count: { select: { activities: { where: { activity: { universityId } } } } },
+            _count: { select: { activities: { where: { activity: activityWhere } } } },
           },
         }),
         prisma.$queryRaw<SeriesRow[]>`
@@ -113,6 +136,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           FROM "ActivityMovement" m
           INNER JOIN "Activity" a ON a."id" = m."activityId"
           WHERE a."universityId" = ${universityId}::uuid AND m."movedAt" >= ${since}
+          ${seriesAccess}
           GROUP BY 1
           ORDER BY 1 ASC
         `,

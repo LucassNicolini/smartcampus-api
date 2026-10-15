@@ -87,7 +87,7 @@ WHERE NOT EXISTS (
 -- 2. Universidade dos usuários criados abaixo.
 INSERT INTO "University" (
   id, slug, name, acronym, city, state, timezone,
-  "logoUrl", "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
+  "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
 )
 VALUES (
   gen_random_uuid(),
@@ -97,7 +97,6 @@ VALUES (
   ${text(seedUniversity.city)},
   ${text(seedUniversity.state)},
   ${text(seedUniversity.timezone)},
-  ${text(seedUniversity.logoUrl)},
   ${text(seedUniversity.contactEmail)},
   ${text(seedUniversity.mapImageUrl)},
   ${text(seedUniversity.mapDescription)},
@@ -109,7 +108,6 @@ ON CONFLICT (slug) DO UPDATE SET
   city = EXCLUDED.city,
   state = EXCLUDED.state,
   timezone = EXCLUDED.timezone,
-  "logoUrl" = COALESCE("University"."logoUrl", EXCLUDED."logoUrl"),
   "contactEmail" = EXCLUDED."contactEmail",
   "mapImageUrl" = COALESCE("University"."mapImageUrl", EXCLUDED."mapImageUrl"),
   "mapDescription" = COALESCE("University"."mapDescription", EXCLUDED."mapDescription"),

@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import { NotFoundError } from '../../lib/errors.js'
+import { ForbiddenError, NotFoundError } from '../../lib/errors.js'
+import { activityAccessWhere, isAdministrator } from '../../lib/permissions.js'
 import { prisma } from '../../lib/prisma.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import {
@@ -29,7 +30,6 @@ import {
 import {
   activityInclude,
   assertCategoriesAvailable,
-  assertRoleCanManageActivity,
   assertRoleCanManageKind,
   assertResponsiblesBelong,
   resolveExternalUrl,
@@ -59,7 +59,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listActivities',
         summary: 'Lista as atividades da universidade atual',
         description:
-          'Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.',
+          'Gestores acessam somente atividades do seu tipo às quais estão vinculados como responsáveis. Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.',
         querystring: listActivitiesQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -87,6 +87,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       const where: Prisma.ActivityWhereInput = {
         universityId,
+        AND: [activityAccessWhere(request.auth!, universityId)],
         ...(kind ? { kind } : {}),
         ...(status ? { status } : {}),
         ...(isPublic === undefined ? {} : { isPublic }),
@@ -156,6 +157,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const activities = await prisma.activity.findMany({
         where: {
           universityId,
+          AND: [activityAccessWhere(request.auth!, universityId)],
           mapX: { not: null },
           mapY: { not: null },
           ...(kind ? { kind } : {}),
@@ -217,7 +219,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const universityId = request.tenantId()
 
       const activity = await prisma.activity.findFirst({
-        where: { universityId, slug: request.params.slug },
+        where: { ...activityAccessWhere(request.auth!, universityId), slug: request.params.slug },
         include: activityInclude,
       })
 
@@ -248,7 +250,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const universityId = request.tenantId()
 
       const activity = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
+        where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
         include: activityInclude,
       })
 
@@ -278,7 +280,22 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       const universityId = request.tenantId()
-      const { categoryIds, responsibleIds, externalUrl, ...data } = request.body
+      const {
+        categoryIds,
+        responsibleIds: requestedResponsibles,
+        externalUrl,
+        ...data
+      } = request.body
+
+      if (
+        !isAdministrator(request.auth!.role) &&
+        requestedResponsibles.some((id) => id !== request.auth!.userId)
+      ) {
+        throw new ForbiddenError('Only administrators can assign other responsible users')
+      }
+      const responsibleIds = isAdministrator(request.auth!.role)
+        ? requestedResponsibles
+        : [request.auth!.userId]
 
       assertRoleCanManageKind(request.auth!.role, data.kind)
 
@@ -341,15 +358,17 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const universityId = request.tenantId()
 
       const current = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
+        where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
         select: { id: true, kind: true, externalUrl: true },
       })
 
       if (!current) throw new NotFoundError('Activity')
 
-      await assertRoleCanManageActivity(request.auth!.role, current.id)
-
       const { categoryIds, responsibleIds, externalUrl, ...data } = request.body
+
+      if (!isAdministrator(request.auth!.role) && responsibleIds !== undefined) {
+        throw new ForbiddenError('Only administrators can change responsible users')
+      }
 
       if (data.kind) assertRoleCanManageKind(request.auth!.role, data.kind)
 
@@ -404,9 +423,9 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       schema: {
         tags: ['activities'],
         operationId: 'setActivityLocation',
-        summary: 'Marca a atividade no mapa do campus',
+        summary: 'Marca ou remove a atividade no mapa do campus',
         description:
-          'Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).',
+          'Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo). Para remover e salvar imediatamente, envie mapX e mapY como null; a referência do local também é apagada. As duas coordenadas devem ser preenchidas ou removidas juntas. Requer UNIVERSITY_ADMIN ou gestor responsável pela atividade do próprio tipo.',
         params: idParamsSchema,
         body: locationSchema,
         security: [{ bearerAuth: [] }],
@@ -420,13 +439,11 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const universityId = request.tenantId()
 
       const current = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
+        where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
         select: { id: true },
       })
 
       if (!current) throw new NotFoundError('Activity')
-
-      await assertRoleCanManageActivity(request.auth!.role, current.id)
 
       const activity = await prisma.activity.update({
         where: { id: current.id },

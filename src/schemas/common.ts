@@ -8,7 +8,7 @@ export const slugParamsSchema = z.object({ slug: z.string().min(1) })
 
 export const paginationSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  perPage: z.coerce.number().int().min(1).max(100).default(20),
+  perPage: z.coerce.number().int().min(1).max(100).default(10),
 })
 
 export const sortOrderSchema = z.enum(['asc', 'desc']).default('desc')

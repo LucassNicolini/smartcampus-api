@@ -43,20 +43,6 @@ export function assertRoleCanManageKind(role: UserRole, kind: ActivityKind): voi
   }
 }
 
-export async function assertRoleCanManageActivity(
-  role: UserRole,
-  activityId: string,
-): Promise<void> {
-  if (!(role in kindByRole)) return
-
-  const activity = await prisma.activity.findUnique({
-    where: { id: activityId },
-    select: { kind: true },
-  })
-
-  if (activity) assertRoleCanManageKind(role, activity.kind)
-}
-
 export async function assertCategoriesAvailable(
   universityId: string,
   categoryIds: string[],

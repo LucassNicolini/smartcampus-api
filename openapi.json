@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Smart Campus API",
-    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas movimentações das ações. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias e atividades |\n| `ACTION_MANAGER` | Gerenciar as **ações** da universidade (e lançar as movimentações delas) |\n| `PROJECT_MANAGER` | Gerenciar os **projetos** da universidade |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nO seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo\ncadastra. A leitura é liberada para os três; a diferença está na escrita: um `ACTION_MANAGER`\nsó cria e altera atividades do tipo `ACTION` (e lança as movimentações delas), e um\n`PROJECT_MANAGER` só as do tipo `PROJECT`. O `SUPER_ADMIN` continua existindo para operar\nvárias universidades, mas nenhum usuário desse tipo é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken e, na ausência dele, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, movimentações 120/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3334/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada movimentação\nlançada publica `movement.created`, o que permite atualizar as telas sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
+    "description": "API multi-tenant do Smart Campus: projetos e ações de sustentabilidade em campi universitários.\n\n## Autenticação\n\n1. `POST /api/v1/auth/login` com e-mail e senha devolve um JWT e o campo `expiresAt`.\n2. Envie o token em todas as rotas protegidas: `Authorization: Bearer <token>`.\n3. No Swagger UI use o botão **Authorize** e informe apenas o token.\n\nO token **expira à meia-noite do dia em que foi criado**, no fuso da universidade do usuário\n(`University.timezone`, ou `DEFAULT_TIMEZONE` quando o usuário não tem universidade). Depois\ndisso as rotas protegidas devolvem `401` e é preciso entrar novamente.\n\n## Isolamento entre universidades\n\nA universidade sempre vem do token da sessão, nunca de um parâmetro do cliente. Toda consulta e\ngravação é filtrada por ela, inclusive nas movimentações das ações. Um\n`SUPER_ADMIN` (sem universidade) pode escolher o tenant enviando o header `x-university-id`.\n\n## Perfis de acesso\n\n| Perfil | Pode |\n| --- | --- |\n| `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias e atividades |\n| `ACTION_MANAGER` | Criar ações e gerenciar as ações em que é responsável, incluindo movimentações |\n| `PROJECT_MANAGER` | Criar projetos e gerenciar os projetos em que é responsável |\n| `SUPER_ADMIN` | Criar universidades e atuar em qualquer tenant |\n\nAdministradores acessam todos os cadastros e atividades da universidade. Gestores consultam e\nalteram somente atividades do próprio tipo em que são responsáveis, incluindo mapa, movimentações\ne indicadores do dashboard. Ao criar uma atividade, o gestor é vinculado automaticamente como\nresponsável. Apenas administradores alteram responsáveis e gerenciam usuários, categorias,\nuniversidade e uploads. Projetos usam link externo e não recebem lançamentos de movimentação.\nAs listagens paginadas usam 10 registros por padrão.\n\nO seed cria um usuário de cada um dos três primeiros perfis. O SUPER_ADMIN pode operar várias\nuniversidades, mas não é criado automaticamente.\n\n## Rate limit\n\nLimite global de 200 requisições por 1 minute, com chave por\ntoken e, na ausência dele, por IP. Rotas sensíveis têm limites próprios (login 10/min,\ntroca de senha 5/5min, upload 60/min, movimentações 120/min,\nrotas públicas 120–240/min). Ao exceder, a resposta é `429` com o código\n`RATE_LIMIT_EXCEEDED`.\n\n## Tempo real (WebSocket)\n\nO WebSocket fica fora do OpenAPI, em `ws://localhost:3334/ws`. Assine por query string\n(`?universitySlug=...&activitySlug=...`, ou `?universityId=...&token=<jwt>`) ou enviando\n`{ \"type\": \"subscribe\", \"activityId\": \"<uuid>\" }`. O canal `activity:<id>` é liberado sem token\nquando a atividade é pública; `university:<id>` exige JWT da própria universidade. Cada movimentação\nlançada publica `movement.created`, o que permite atualizar as telas sem reload.\n\n## Erros\n\nTodas as respostas de erro seguem o mesmo formato:\n\n```json\n{ \"code\": \"NOT_FOUND\", \"message\": \"Activity not found\" }\n```",
     "version": "0.1.0",
     "contact": {
       "name": "Smart Campus",
@@ -363,10 +363,6 @@
               "name": {
                 "type": "string"
               },
-              "logoUrl": {
-                "type": "string",
-                "nullable": true
-              },
               "timezone": {
                 "type": "string",
                 "description": "Fuso usado para calcular a expiração do token"
@@ -376,7 +372,6 @@
               "id",
               "slug",
               "name",
-              "logoUrl",
               "timezone"
             ],
             "additionalProperties": false,
@@ -444,10 +439,6 @@
                     "type": "string",
                     "nullable": true
                   },
-                  "logoUrl": {
-                    "type": "string",
-                    "nullable": true
-                  },
                   "mapImageUrl": {
                     "type": "string",
                     "nullable": true
@@ -458,7 +449,6 @@
                   "slug",
                   "name",
                   "acronym",
-                  "logoUrl",
                   "mapImageUrl"
                 ],
                 "additionalProperties": false,
@@ -493,10 +483,6 @@
                 "type": "string",
                 "nullable": true
               },
-              "logoUrl": {
-                "type": "string",
-                "nullable": true
-              },
               "mapImageUrl": {
                 "type": "string",
                 "nullable": true
@@ -507,7 +493,6 @@
               "slug",
               "name",
               "acronym",
-              "logoUrl",
               "mapImageUrl"
             ],
             "additionalProperties": false,
@@ -554,10 +539,6 @@
             "type": "string",
             "nullable": true
           },
-          "logoUrl": {
-            "type": "string",
-            "nullable": true
-          },
           "mapImageUrl": {
             "type": "string",
             "nullable": true,
@@ -590,7 +571,6 @@
           "state",
           "timezone",
           "contactEmail",
-          "logoUrl",
           "mapImageUrl",
           "mapDescription",
           "isActive",
@@ -630,10 +610,6 @@
             "type": "string"
           },
           "contactEmail": {
-            "type": "string",
-            "nullable": true
-          },
-          "logoUrl": {
             "type": "string",
             "nullable": true
           },
@@ -689,7 +665,6 @@
           "state",
           "timezone",
           "contactEmail",
-          "logoUrl",
           "mapImageUrl",
           "mapDescription",
           "isActive",
@@ -1723,10 +1698,6 @@
             "type": "string",
             "nullable": true
           },
-          "logoUrl": {
-            "type": "string",
-            "nullable": true
-          },
           "mapImageUrl": {
             "type": "string",
             "nullable": true
@@ -1743,7 +1714,6 @@
           "acronym",
           "city",
           "state",
-          "logoUrl",
           "mapImageUrl",
           "mapDescription"
         ],
@@ -1764,10 +1734,6 @@
             "type": "string"
           },
           "acronym": {
-            "type": "string",
-            "nullable": true
-          },
-          "logoUrl": {
             "type": "string",
             "nullable": true
           },
@@ -1797,7 +1763,6 @@
           "slug",
           "name",
           "acronym",
-          "logoUrl",
           "city",
           "state",
           "_count"
@@ -2532,7 +2497,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve o logo e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.",
+        "description": "Devolve os dados da universidade e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.",
         "parameters": [
           {
             "schema": {
@@ -2985,7 +2950,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 20
+              "default": 10
             },
             "in": "query",
             "name": "perPage",
@@ -3118,11 +3083,6 @@
                   "contactEmail": {
                     "type": "string",
                     "format": "email",
-                    "nullable": true
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 500,
                     "nullable": true
                   },
                   "mapImageUrl": {
@@ -3317,7 +3277,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Atualiza os dados institucionais, o logo e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
+        "description": "Atualiza os dados institucionais e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -3352,11 +3312,6 @@
                   "contactEmail": {
                     "type": "string",
                     "format": "email",
-                    "nullable": true
-                  },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 500,
                     "nullable": true
                   },
                   "mapImageUrl": {
@@ -3746,11 +3701,6 @@
                     "format": "email",
                     "nullable": true
                   },
-                  "logoUrl": {
-                    "type": "string",
-                    "maxLength": 500,
-                    "nullable": true
-                  },
                   "mapImageUrl": {
                     "type": "string",
                     "maxLength": 500,
@@ -3874,7 +3824,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 20
+              "default": 10
             },
             "in": "query",
             "name": "perPage",
@@ -4428,7 +4378,7 @@
         "tags": [
           "categories"
         ],
-        "description": "A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
+        "description": "A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4747,7 +4697,7 @@
         "tags": [
           "activities"
         ],
-        "description": "Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.",
+        "description": "Gestores acessam somente atividades do seu tipo às quais estão vinculados como responsáveis. Filtra por texto (título, resumo, descrição e local), tipo, status, visibilidade pública e categorias. O parâmetro categories aceita ids ou slugs separados por vírgula (por exemplo `sdg-7,mobilidade-sustentavel`) e devolve as atividades que estejam em pelo menos uma delas. Cada item traz a quantidade de movimentações e a soma das quantidades movimentadas.",
         "parameters": [
           {
             "schema": {
@@ -4764,7 +4714,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 20
+              "default": 10
             },
             "in": "query",
             "name": "perPage",
@@ -5585,11 +5535,11 @@
     "/api/v1/activities/{id}/location": {
       "put": {
         "operationId": "setActivityLocation",
-        "summary": "Marca a atividade no mapa do campus",
+        "summary": "Marca ou remove a atividade no mapa do campus",
         "tags": [
           "activities"
         ],
-        "description": "Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo), o que mantém a marcação correta em qualquer resolução. É a rota chamada quando o usuário clica no mapa do campus. Requer UNIVERSITY_ADMIN, ACTION_MANAGER (ações) ou PROJECT_MANAGER (projetos).",
+        "description": "Grava a posição do pin em porcentagem da imagem do mapa (0 a 100 em cada eixo). Para remover e salvar imediatamente, envie mapX e mapY como null; a referência do local também é apagada. As duas coordenadas devem ser preenchidas ou removidas juntas. Requer UNIVERSITY_ADMIN ou gestor responsável pela atividade do próprio tipo.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5600,12 +5550,14 @@
                   "mapX": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 100
+                    "maximum": 100,
+                    "nullable": true
                   },
                   "mapY": {
                     "type": "number",
                     "minimum": 0,
-                    "maximum": 100
+                    "maximum": 100,
+                    "nullable": true
                   },
                   "locationLabel": {
                     "type": "string",
@@ -5726,7 +5678,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 20
+              "default": 10
             },
             "in": "query",
             "name": "perPage",
@@ -5982,7 +5934,7 @@
         "tags": [
           "movements"
         ],
-        "description": "Filtra por texto (nome e descrição da movimentação e título da ação), ação, usuário que lançou e período (from e to, pela data em que a ação foi feita). A ordem é da data mais recente para a mais antiga. O campo totalQuantity traz a soma das quantidades de todas as movimentações que atendem aos filtros, não só as da página.",
+        "description": "Gestores acessam somente atividades do seu tipo às quais estão vinculados como responsáveis. Filtra por texto (nome e descrição da movimentação e título da ação), ação, usuário que lançou e período (from e to, pela data em que a ação foi feita). A ordem é da data mais recente para a mais antiga. O campo totalQuantity traz a soma das quantidades de todas as movimentações que atendem aos filtros, não só as da página.",
         "parameters": [
           {
             "schema": {
@@ -5999,7 +5951,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 20
+              "default": 10
             },
             "in": "query",
             "name": "perPage",
@@ -6132,7 +6084,7 @@
         "tags": [
           "dashboard"
         ],
-        "description": "Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 10 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.",
+        "description": "Para gestores, todos os indicadores consideram apenas atividades do seu tipo às quais estão vinculados como responsáveis. Reúne em uma única chamada os totais de atividades, projetos, ações, atividades com pin no mapa, usuários ativos, categorias próprias e movimentações; a distribuição por status e por tipo; o ranking de categorias em uso; a série diária de movimentações do período (pela data informada em cada uma); as 5 atividades mais recentes e as 5 últimas movimentações lançadas. O parâmetro days aceita de 7 a 365 dias.",
         "parameters": [
           {
             "schema": {
@@ -6249,7 +6201,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "Recebe o arquivo em `multipart/form-data` (campo `file`) junto do destino no campo `target` (`university-map`, `university-logo` ou `category-icon`) e devolve a URL pública para gravar no cadastro.\n\nÉ a rota usada pelas telas: o usuário clica no campo, escolhe a imagem no computador e o front manda o arquivo para cá. Com as variáveis `R2_*` preenchidas o arquivo vai para o bucket; sem elas, é gravado na pasta `UPLOAD_DIR` e servido em `/uploads`, então o upload funciona mesmo antes de configurar o R2.\n\nAceita PNG, JPEG, WEBP e SVG até o limite de `R2_UPLOAD_MAX_SIZE`.",
+        "description": "Recebe o arquivo em `multipart/form-data` (campo `file`) junto do destino no campo `target` (`university-map` ou `category-icon`) e devolve a URL pública para gravar no cadastro.\n\nÉ a rota usada pelas telas: o usuário clica no campo, escolhe a imagem no computador e o front manda o arquivo para cá. Com as variáveis `R2_*` preenchidas o arquivo vai para o bucket; sem elas, é gravado na pasta `UPLOAD_DIR` e servido em `/uploads`, então o upload funciona mesmo antes de configurar o R2.\n\nAceita PNG, JPEG, WEBP e SVG até o limite de `R2_UPLOAD_MAX_SIZE`.",
         "security": [
           {
             "bearerAuth": []
@@ -6326,7 +6278,7 @@
         "tags": [
           "uploads"
         ],
-        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map`, `university-logo` ou `category-icon`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.",
+        "description": "O arquivo vai direto do navegador para o bucket, sem passar pela API:\n\n1. Chame esta rota com o destino (`university-map` ou `category-icon`), o nome do arquivo e o content-type.\n2. Envie o arquivo com `PUT` para a `uploadUrl` devolvida, usando o mesmo content-type.\n3. Salve a `publicUrl` no cadastro correspondente (por exemplo em PUT /universities/current/map).\n\nA chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6338,7 +6290,6 @@
                     "type": "string",
                     "enum": [
                       "university-map",
-                      "university-logo",
                       "category-icon"
                     ]
                   },
@@ -6566,7 +6517,7 @@
     },
     {
       "name": "universities",
-      "description": "Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com o próprio logo e a imagem do mapa do campus."
+      "description": "Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com a própria imagem do mapa do campus."
     },
     {
       "name": "users",

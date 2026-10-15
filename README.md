@@ -22,7 +22,7 @@ Cada universidade é um tenant isolado: todo dado consultado ou gravado é filtr
 ```bash
 cp .env.example .env
 npm install
-docker compose up -d
+docker compose up -d postgres
 npm run prisma:migrate
 npm run db:seed
 npm run dev
@@ -31,6 +31,58 @@ npm run dev
 A API sobe na porta do `.env` (`PORT`, hoje `3334`), a documentação em `http://localhost:3334/docs` e o WebSocket em `ws://localhost:3334/ws`. Ao trocar a porta, ajuste também `PUBLIC_URL` (usado nas URLs das imagens gravadas localmente) e o `.env.local` do front.
 
 > O `npm install` desta máquina exige aprovação dos scripts de instalação. Se o Prisma reclamar de engines, rode `npm install-scripts approve @prisma/client prisma @prisma/engines esbuild` e repita o `npm install`.
+
+### Rodar API e banco com Docker
+
+Requer Docker Engine/Docker Desktop com containers Linux e Docker Compose v2. Dentro deste repositório:
+
+```bash
+cp .env.docker.example .env.docker
+# Edite .env.docker e defina JWT_SECRET e as credenciais do banco.
+docker compose --env-file .env.docker up -d --build --wait
+```
+
+No PowerShell, use `Copy-Item .env.docker.example .env.docker` para copiar o arquivo.
+Para gerar um segredo, execute `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+
+A API fica em `http://localhost:3333/api/v1`, o health check em
+`http://localhost:3333/api/v1/health` e o Swagger em `http://localhost:3333/docs`.
+O Compose espera o PostgreSQL ficar pronto; depois, a API aplica `prisma migrate deploy`
+antes de iniciar. Não é necessário instalar Node.js no host para executar os containers.
+
+Para popular um banco novo com os dados de exemplo, execute uma vez:
+
+```bash
+docker compose --env-file .env.docker run --rm --no-deps api npm run db:seed
+```
+
+O seed inclui usuários e dados de demonstração; consulte as credenciais na seção de seed deste README.
+Ele é opcional e não roda automaticamente em cada inicialização.
+
+O volume `smartcampus-postgres` mantém os dados do banco e `smartcampus-uploads` mantém as
+imagens enviadas quando o R2 não está configurado. O volume do PostgreSQL existente foi
+mantido. Em um volume já inicializado, alterar `POSTGRES_USER`, `POSTGRES_PASSWORD` ou
+`POSTGRES_DB` no arquivo não altera os usuários, senhas ou bancos existentes.
+O banco é publicado somente em `127.0.0.1:5432` para ferramentas locais.
+
+Se alterar as credenciais, ajuste também `DATABASE_URL`, mantendo `postgres:5432` como
+host e porta internos; caracteres especiais nas credenciais da URL devem ser codificados.
+`API_PORT` altera a porta publicada, enquanto a API continua na porta `3333` no container.
+Ao mudar a porta pública ou usar um domínio, ajuste `PUBLIC_URL`, `CORS_ORIGINS` e as URLs
+públicas do web. Para usar R2, preencha as variáveis `R2_*` no `.env.docker`.
+
+Este Compose cria a rede `smartcampus-network` para o repositório `smartcampus-web`.
+Suba a API antes do web e use o mesmo `DOCKER_NETWORK` nos dois arquivos de ambiente.
+Para desenvolver com a API fora do Docker, continue usando `.env` e suba somente
+`docker compose up -d postgres`.
+
+```bash
+docker compose --env-file .env.docker logs -f api
+docker compose --env-file .env.docker down
+```
+
+`down` preserva os volumes. A opção `down -v` apaga o banco e os uploads persistidos.
+Pare o web antes de executar `down` na API para liberar a rede compartilhada.
 
 ### Scripts
 
@@ -118,7 +170,7 @@ Pontos importantes:
 - `ActivityMovement` registra o que foi realizado em uma **ação**: nome (3–80 caracteres), descrição (3–400), quantidade (`Float` maior que zero, aceita decimais), data da movimentação (`movedAt`, obrigatória) e quem lançou (`createdById`, relação `MovementCreatedBy`, vira nulo se o usuário sair). A chave para a atividade é `onDelete: Cascade` e o índice `(activityId, movedAt)` sustenta as listas por data. Movimentações não são editadas nem excluídas.
 - As listas e os detalhes de atividade (internos e públicos) devolvem `externalUrl`, `_count.movements` e `movementsTotal` (soma das quantidades).
 - Uma atividade pode ter **vários responsáveis**: a tabela `ActivityResponsible` liga atividade e usuário. Nas rotas, `responsibleIds` (entrada) e `responsibles` (saída) substituem o antigo `responsibleId`.
-- O schema só tem colunas que alguma tela usa. `University`, por exemplo, guarda nome, sigla, cidade, estado, e-mail de contato, `logoUrl`, a imagem do mapa e a descrição dele — nada de site, cores ou dimensões da imagem (a proporção do mapa é medida da própria imagem no front).
+- O schema só tem colunas que alguma tela usa. `University`, por exemplo, guarda nome, sigla, cidade, estado, e-mail de contato, a imagem do mapa e a descrição dele — nada de site, cores ou dimensões da imagem (a proporção do mapa é medida da própria imagem no front).
 - As exceções são colunas de infraestrutura, que não aparecem em tela mas sustentam funcionalidades: `slug` (rotas), `University.timezone` (expiração do token à meia-noite), `University.isActive` (tenant fora do ar), `createdById` (autoria das movimentações) e `createdAt`/`updatedAt`.
 - **Nada é apagado pela API**: não existem rotas `DELETE` para universidades, usuários, categorias, atividades ou movimentações. Para retirar algo de circulação use `isActive = false` (usuários e categorias) ou o `status` da atividade.
 
@@ -149,15 +201,21 @@ aplica as duas em um banco novo:
 | Papel              | Pode                                                                   |
 | ------------------ | ---------------------------------------------------------------------- |
 | `UNIVERSITY_ADMIN` | Configurar a universidade, usuários, categorias e atividades           |
-| `ACTION_MANAGER`   | Gerenciar as **ações** da universidade e lançar as movimentações delas |
-| `PROJECT_MANAGER`  | Gerenciar os **projetos** da universidade                              |
+| `ACTION_MANAGER`   | Criar ações e gerenciar apenas as ações em que é responsável, incluindo suas movimentações |
+| `PROJECT_MANAGER`  | Criar projetos e gerenciar apenas os projetos em que é responsável                              |
 | `SUPER_ADMIN`      | Criar universidades e atuar em qualquer tenant                         |
 
-A leitura é liberada para os três primeiros perfis; o escopo vale para a escrita. Um
-`ACTION_MANAGER` que tente criar ou alterar uma atividade `PROJECT` recebe `403`, e vice-versa.
-Movimentações só são lançadas por `UNIVERSITY_ADMIN` ou `ACTION_MANAGER`, e só em ações (em projeto
-a resposta é `422`) — a checagem está em `assertRoleCanManageKind` e
-`assertRoleCanManageActivity` (`src/modules/activities/activities.service.ts`).
+Administradores têm acesso completo aos cadastros e às atividades da universidade.
+Gestores consultam e alteram apenas atividades do seu tipo em que constam como responsáveis;
+a mesma restrição vale para detalhes, pins, movimentações, totais, categorias e séries do dashboard.
+Atividades criadas por gestores já os incluem como responsáveis. Somente administradores podem
+atribuir ou alterar responsáveis e acessar o cadastro de usuários, a configuração da universidade
+e os uploads. Gestores podem consultar categorias para escolher as de suas atividades, mas não
+podem criar nem editar categorias.
+
+Movimentações só são lançadas por administradores ou gestores de ações vinculados à ação.
+Projetos continuam usando link externo e não recebem lançamentos de movimentação.
+As listagens paginadas usam 10 registros por padrão; `perPage` aceita até 100 para seletores.
 
 O usuário não tem campo de cargo: nome, e-mail, perfil e situação bastam.
 
@@ -237,7 +295,7 @@ Prefixo REST: `/api/v1`.
 | GET    | `/universities`             | Lista (super admin vê todas)               |
 | POST   | `/universities`             | Cria universidade e admin inicial          |
 | GET    | `/universities/current`     | Universidade da sessão                     |
-| PATCH  | `/universities/current`     | Atualiza dados institucionais, logo e mapa |
+| PATCH  | `/universities/current`     | Atualiza dados institucionais e mapa |
 | PUT    | `/universities/current/map` | Define a imagem do mapa do campus          |
 | GET    | `/universities/slug/:slug`  | Busca por slug                             |
 | GET    | `/universities/:id`         | Busca por id                               |
@@ -287,7 +345,7 @@ para a mais antiga, e filtra por `search` (nome e descrição da movimentação 
 
 O `GET /dashboard/overview` traz, além dos totais de atividades e categorias, `totals.movements`,
 `totals.movementsInPeriod`, a série `movementsSeries` (`bucket`, `total` e `quantity`, agrupada pela
-data `movedAt`) e `recentMovements` (as 10 últimas, com a atividade de cada uma).
+data `movedAt`) e `recentMovements` (as 5 últimas, com a atividade de cada uma).
 
 ### Rotas públicas
 
@@ -327,7 +385,8 @@ Ou por mensagem:
 Canais:
 
 - `activity:<id>` — liberado sem token quando a atividade é pública (usado pelos dashboards públicos).
-- `university:<id>` — exige JWT da própria universidade (usado pelo painel administrativo).
+- `university:<id>` — exige JWT de administrador da própria universidade.
+- `managed-university:<id>` — gestores da própria universidade recebem apenas avisos para atualizar as consultas, sem dados ou ids de atividades de outros usuários.
 - `public-university:<id>` — aberto, assinado quando vem só `universitySlug`/`universityId`, sem token e
   sem atividade (usado pelo mapa público). Recebe os mesmos eventos da universidade, mas **sem
   `payload`**: só o nome do evento e os ids, para a tela saber quando buscar os dados de novo — ação
@@ -369,7 +428,7 @@ Assim o upload funciona desde o primeiro `npm run dev`, sem depender do bucket. 
 informa qual dos dois está ativo (`storage: 'r2' | 'local'`) e o tamanho máximo aceito
 (`R2_UPLOAD_MAX_SIZE`, 10 MB por padrão). Aceita PNG, JPEG, WEBP e SVG.
 
-Destinos (`target`): `university-logo`, `university-map` e `category-icon`. A chave
+Destinos (`target`): `university-map` e `category-icon`. A chave
 inclui a universidade da sessão, então imagens de instituições diferentes nunca se misturam.
 
 `POST /uploads/presign` continua disponível para quem quiser enviar direto do navegador para o R2
@@ -384,7 +443,7 @@ com as 17 ODS (`src/modules/categories/sdg.ts`).
 O que é criado:
 
 - as 17 ODS como categorias de sistema, com imagem vetorial (compartilhadas por todas as universidades);
-- **uma universidade**, já com o logo e a imagem de mapa de exemplo;
+- **uma universidade**, já com a imagem de mapa de exemplo;
 - **três usuários** dessa universidade, um de cada perfil, todos com a mesma senha.
 
 | Usuário                    | Perfil             |

@@ -18,12 +18,12 @@ import {
   uploadObject,
 } from '../../lib/storage.js'
 
-const fileTargetSchema = z.enum(['university-map', 'university-logo', 'category-icon'])
+const fileTargetSchema = z.enum(['university-map', 'category-icon'])
 
 const fileContentTypeSchema = z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
 
 const presignSchema = z.object({
-  target: z.enum(['university-map', 'university-logo', 'category-icon']),
+  target: z.enum(['university-map', 'category-icon']),
   fileName: z.string().min(1).max(200),
   contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   size: z.coerce.number().int().positive().optional(),
@@ -33,6 +33,7 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
   const typed = app.withTypeProvider<ZodTypeProvider>()
 
   typed.addHook('preHandler', app.authenticate)
+  typed.addHook('preHandler', app.authorize('UNIVERSITY_ADMIN'))
 
   typed.get(
     '/config',
@@ -62,13 +63,13 @@ export async function uploadsRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/file',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
       schema: {
         tags: ['uploads'],
         operationId: 'uploadFile',
         summary: 'Envia uma imagem escolhida pelo usuário',
-        description: `Recebe o arquivo em \`multipart/form-data\` (campo \`file\`) junto do destino no campo \`target\` (\`university-map\`, \`university-logo\` ou \`category-icon\`) e devolve a URL pública para gravar no cadastro.
+        description: `Recebe o arquivo em \`multipart/form-data\` (campo \`file\`) junto do destino no campo \`target\` (\`university-map\` ou \`category-icon\`) e devolve a URL pública para gravar no cadastro.
 
 É a rota usada pelas telas: o usuário clica no campo, escolhe a imagem no computador e o front manda o arquivo para cá. Com as variáveis \`R2_*\` preenchidas o arquivo vai para o bucket; sem elas, é gravado na pasta \`UPLOAD_DIR\` e servido em \`/uploads\`, então o upload funciona mesmo antes de configurar o R2.
 
@@ -139,7 +140,7 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
   typed.post(
     '/presign',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
       schema: {
         tags: ['uploads'],
@@ -147,11 +148,11 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
         summary: 'Gera uma URL pré-assinada para enviar uma imagem ao bucket R2',
         description: `O arquivo vai direto do navegador para o bucket, sem passar pela API:
 
-1. Chame esta rota com o destino (\`university-map\`, \`university-logo\` ou \`category-icon\`), o nome do arquivo e o content-type.
+1. Chame esta rota com o destino (\`university-map\` ou \`category-icon\`), o nome do arquivo e o content-type.
 2. Envie o arquivo com \`PUT\` para a \`uploadUrl\` devolvida, usando o mesmo content-type.
 3. Salve a \`publicUrl\` no cadastro correspondente (por exemplo em PUT /universities/current/map).
 
-A chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.`,
+A chave do objeto é prefixada pelo slug da universidade, o que mantém os arquivos separados por instituição. Devolve 503 quando o R2 não está configurado. Requer UNIVERSITY_ADMIN.`,
         body: presignSchema,
         security: [{ bearerAuth: [] }],
         response: {

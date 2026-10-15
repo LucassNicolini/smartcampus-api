@@ -54,7 +54,6 @@ async function findUniversityBySlug(slug: string) {
       acronym: true,
       city: true,
       state: true,
-      logoUrl: true,
       mapImageUrl: true,
       mapDescription: true,
     },
@@ -92,7 +91,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           slug: true,
           name: true,
           acronym: true,
-          logoUrl: true,
           city: true,
           state: true,
           _count: { select: { activities: true } },
@@ -113,7 +111,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'getPublicUniversity',
         summary: 'Perfil público e mapa do campus de uma universidade',
         description:
-          'Devolve o logo e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.',
+          'Devolve os dados da universidade e a imagem do mapa do campus usada para posicionar os pins. Universidades inativas devolvem 404.',
         params: universityParamsSchema,
         response: {
           200: publicUniversitySchema,

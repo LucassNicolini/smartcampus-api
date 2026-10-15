@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { hashPassword } from '../../lib/password.js'
 import { prisma } from '../../lib/prisma.js'
+import { activityAccessWhere, isAdministrator } from '../../lib/permissions.js'
 import { buildUniqueSlug, slugify } from '../../lib/slug.js'
 import { universitySchema, universityWithCountsSchema } from '../../schemas/entities.js'
 import {
@@ -29,7 +30,6 @@ const universityBaseSchema = z.object({
   state: z.string().max(50).optional().nullable(),
   timezone: z.string().max(60).optional(),
   contactEmail: z.string().email().optional().nullable(),
-  logoUrl: z.string().max(500).optional().nullable(),
   mapImageUrl: z.string().max(500).optional().nullable(),
   mapDescription: z.string().max(400).optional().nullable(),
   isActive: z.boolean().optional(),
@@ -73,6 +73,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.get(
     '/',
     {
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
         operationId: 'listUniversities',
@@ -146,6 +147,20 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
       })
 
       if (!university) throw new NotFoundError('University')
+
+      if (!isAdministrator(request.auth!.role)) {
+        const activityWhere = activityAccessWhere(request.auth!, universityId)
+        const [activities, users, categories] = await Promise.all([
+          prisma.activity.count({ where: activityWhere }),
+          prisma.user.count({
+            where: { universityId, responsibleFor: { some: { activity: activityWhere } } },
+          }),
+          prisma.category.count({
+            where: { universityId, activities: { some: { activity: activityWhere } } },
+          }),
+        ])
+        return { ...university, _count: { activities, users, categories } }
+      }
 
       return university
     },
@@ -221,7 +236,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'updateCurrentUniversity',
         summary: 'Atualiza a universidade da sessão',
         description:
-          'Atualiza os dados institucionais, o logo e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
+          'Atualiza os dados institucionais e a imagem do mapa do campus. Publica o evento university.updated no WebSocket. Requer UNIVERSITY_ADMIN.',
         body: updateUniversitySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -279,6 +294,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.get(
     '/slug/:slug',
     {
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
         operationId: 'getUniversityBySlug',
@@ -308,6 +324,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
   typed.get(
     '/:id',
     {
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['universities'],
         operationId: 'getUniversity',

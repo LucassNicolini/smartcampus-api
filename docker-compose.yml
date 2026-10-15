@@ -1,21 +1,68 @@
 services:
+  api:
+    build:
+      context: .
+    restart: unless-stopped
+    init: true
+    ports:
+      - '${API_PORT:-3333}:3333'
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3333
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:postgres@postgres:5432/smartcampus?schema=public}
+      JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no arquivo .env.docker}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3333}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-America/Sao_Paulo}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-200}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1 minute}
+      UPLOAD_DIR: /app/storage/uploads
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-smartcampus}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
+      R2_ENDPOINT: ${R2_ENDPOINT:-}
+      R2_UPLOAD_MAX_SIZE: ${R2_UPLOAD_MAX_SIZE:-10485760}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - smartcampus-uploads:/app/storage/uploads
+    networks:
+      - default
+      - smartcampus
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:3333/api/v1/health").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
   postgres:
     image: postgres:16-alpine
     container_name: smartcampus-postgres
     restart: unless-stopped
     ports:
-      - '5432:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: smartcampus
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-smartcampus}
     volumes:
       - smartcampus-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U postgres -d smartcampus']
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
   smartcampus-postgres:
+  smartcampus-uploads:
+
+networks:
+  smartcampus:
+    name: ${DOCKER_NETWORK:-smartcampus-network}

@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
+import { activityAccessWhere } from '../../lib/permissions.js'
 import { buildUniqueSlug } from '../../lib/slug.js'
 import { hexColorSchema, idParamsSchema } from '../../schemas/common.js'
 import { categorySchema } from '../../schemas/entities.js'
@@ -106,7 +107,14 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
           ...(isActive === undefined ? {} : { isActive }),
           ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
         },
-        select: categorySelect,
+        select: {
+          ...categorySelect,
+          _count: {
+            select: {
+              activities: { where: { activity: activityAccessWhere(request.auth!, universityId) } },
+            },
+          },
+        },
         orderBy: [{ isSystem: 'desc' }, { sdgNumber: 'asc' }, { name: 'asc' }],
       })
 
@@ -139,7 +147,14 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
           id: request.params.id,
           OR: [{ universityId }, { universityId: null, isSystem: true }],
         },
-        select: categorySelect,
+        select: {
+          ...categorySelect,
+          _count: {
+            select: {
+              activities: { where: { activity: activityAccessWhere(request.auth!, universityId) } },
+            },
+          },
+        },
       })
 
       if (!category) throw new NotFoundError('Category')
@@ -151,13 +166,13 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
   typed.post(
     '/',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['categories'],
         operationId: 'createCategory',
         summary: 'Cria uma categoria própria da universidade',
         description:
-          'A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN, ACTION_MANAGER ou PROJECT_MANAGER.',
+          'A imagem (iconUrl) é obrigatória: use o campo de upload da tela, que envia o arquivo e devolve a URL. O nome não pode repetir outra categoria já disponível para a universidade, incluindo os ODS padrão. Publica category.changed no WebSocket. Requer UNIVERSITY_ADMIN.',
         body: createCategorySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -190,7 +205,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
   typed.patch(
     '/:id',
     {
-      preHandler: app.authorize('UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'),
+      preHandler: app.authorize('UNIVERSITY_ADMIN'),
       schema: {
         tags: ['categories'],
         operationId: 'updateCategory',

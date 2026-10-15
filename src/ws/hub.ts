@@ -23,6 +23,11 @@ export function universityChannel(universityId: string): string {
   return `university:${universityId}`
 }
 
+/** Managers only need invalidation notices; never send another activity's data here. */
+export function managerUniversityChannel(universityId: string): string {
+  return `managed-university:${universityId}`
+}
+
 /**
  * Canal aberto (sem token) usado pelo mapa público. Recebe só o nome do evento e os ids,
  * sem payload, para as telas públicas saberem quando buscar os dados de novo.
@@ -98,6 +103,11 @@ export function publish(input: {
   }
 
   send(universityChannel(input.universityId), message)
+  send(managerUniversityChannel(input.universityId), {
+    ...message,
+    activityId: undefined,
+    payload: undefined,
+  })
   send(publicUniversityChannel(input.universityId), { ...message, payload: undefined })
 
   if (input.activityId) {

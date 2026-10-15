@@ -41,11 +41,17 @@ export const updateActivitySchema = createActivitySchema
   .partial()
   .extend({ categoryIds: z.array(z.string().uuid()).min(1).optional() })
 
-export const locationSchema = z.object({
-  mapX: z.coerce.number().min(0).max(100),
-  mapY: z.coerce.number().min(0).max(100),
-  locationLabel: z.string().max(50).optional().nullable(),
-})
+export const locationSchema = z
+  .object({
+    mapX: z.coerce.number().min(0).max(100).nullable(),
+    mapY: z.coerce.number().min(0).max(100).nullable(),
+    locationLabel: z.string().max(50).optional().nullable(),
+  })
+  .refine((value) => (value.mapX === null) === (value.mapY === null), {
+    message: 'Both coordinates must be provided or cleared together',
+    path: ['mapY'],
+  })
+  .transform((value) => (value.mapX === null ? { ...value, locationLabel: null } : value))
 
 export const listActivitiesQuerySchema = paginationSchema.extend({
   search: z.string().max(180).optional(),

@@ -4,6 +4,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { NotFoundError, UnprocessableError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
+import { activityAccessWhere } from '../../lib/permissions.js'
 import { buildMeta, idParamsSchema, skipTake } from '../../schemas/common.js'
 import {
   movementSchema,
@@ -58,7 +59,7 @@ export async function movementsRoutes(app: FastifyInstance): Promise<void> {
       const pagination = { page, perPage }
 
       const activity = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
+        where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
         select: { id: true },
       })
 
@@ -114,7 +115,7 @@ export async function movementsRoutes(app: FastifyInstance): Promise<void> {
       const universityId = request.tenantId()
 
       const activity = await prisma.activity.findFirst({
-        where: { id: request.params.id, universityId },
+        where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
         select: { id: true, kind: true },
       })
 
@@ -159,7 +160,7 @@ export async function allMovementsRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listMovements',
         summary: 'Lista as movimentações de todas as ações da universidade',
         description:
-          'Filtra por texto (nome e descrição da movimentação e título da ação), ação, usuário que lançou e período (from e to, pela data em que a ação foi feita). A ordem é da data mais recente para a mais antiga. O campo totalQuantity traz a soma das quantidades de todas as movimentações que atendem aos filtros, não só as da página.',
+          'Gestores acessam somente atividades do seu tipo às quais estão vinculados como responsáveis. Filtra por texto (nome e descrição da movimentação e título da ação), ação, usuário que lançou e período (from e to, pela data em que a ação foi feita). A ordem é da data mais recente para a mais antiga. O campo totalQuantity traz a soma das quantidades de todas as movimentações que atendem aos filtros, não só as da página.',
         querystring: listAllMovementsQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -176,7 +177,10 @@ export async function allMovementsRoutes(app: FastifyInstance): Promise<void> {
       const pagination = { page, perPage }
 
       const where: Prisma.ActivityMovementWhereInput = {
-        activity: { universityId, ...(activityId ? { id: activityId } : {}) },
+        activity: {
+          ...activityAccessWhere(request.auth!, universityId),
+          ...(activityId ? { id: activityId } : {}),
+        },
         ...(createdById ? { createdById } : {}),
         ...(from || to
           ? { movedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }

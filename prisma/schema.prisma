@@ -34,7 +34,6 @@ model University {
   state          String?
   timezone       String   @default("America/Sao_Paulo")
   contactEmail   String?
-  logoUrl        String?
   mapImageUrl    String?
   mapDescription String?
   isActive       Boolean  @default(true)

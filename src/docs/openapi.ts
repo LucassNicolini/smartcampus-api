@@ -8,7 +8,7 @@ export const openApiTags = [
   {
     name: 'universities',
     description:
-      'Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com o próprio logo e a imagem do mapa do campus.',
+      'Cadastro e configuração das universidades. Cada universidade é um tenant isolado, com a própria imagem do mapa do campus.',
   },
   { name: 'users', description: 'Equipe com acesso ao Smart Campus da universidade' },
   {
@@ -59,15 +59,19 @@ gravação é filtrada por ela, inclusive nas movimentações das ações. Um
 | Perfil | Pode |
 | --- | --- |
 | \`UNIVERSITY_ADMIN\` | Configurar a universidade, usuários, categorias e atividades |
-| \`ACTION_MANAGER\` | Gerenciar as **ações** da universidade (e lançar as movimentações delas) |
-| \`PROJECT_MANAGER\` | Gerenciar os **projetos** da universidade |
+| \`ACTION_MANAGER\` | Criar ações e gerenciar as ações em que é responsável, incluindo movimentações |
+| \`PROJECT_MANAGER\` | Criar projetos e gerenciar os projetos em que é responsável |
 | \`SUPER_ADMIN\` | Criar universidades e atuar em qualquer tenant |
 
-O seed cria um usuário de cada um dos três primeiros perfis para a universidade que ele mesmo
-cadastra. A leitura é liberada para os três; a diferença está na escrita: um \`ACTION_MANAGER\`
-só cria e altera atividades do tipo \`ACTION\` (e lança as movimentações delas), e um
-\`PROJECT_MANAGER\` só as do tipo \`PROJECT\`. O \`SUPER_ADMIN\` continua existindo para operar
-várias universidades, mas nenhum usuário desse tipo é criado automaticamente.
+Administradores acessam todos os cadastros e atividades da universidade. Gestores consultam e
+alteram somente atividades do próprio tipo em que são responsáveis, incluindo mapa, movimentações
+e indicadores do dashboard. Ao criar uma atividade, o gestor é vinculado automaticamente como
+responsável. Apenas administradores alteram responsáveis e gerenciam usuários, categorias,
+universidade e uploads. Projetos usam link externo e não recebem lançamentos de movimentação.
+As listagens paginadas usam 10 registros por padrão.
+
+O seed cria um usuário de cada um dos três primeiros perfis. O SUPER_ADMIN pode operar várias
+universidades, mas não é criado automaticamente.
 
 ## Rate limit
 

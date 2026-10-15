@@ -52,7 +52,7 @@ WHERE NOT EXISTS (
 -- 2. Universidade dos usuários criados abaixo.
 INSERT INTO "University" (
   id, slug, name, acronym, city, state, timezone,
-  "logoUrl", "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
+  "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
 )
 VALUES (
   gen_random_uuid(),
@@ -62,7 +62,6 @@ VALUES (
   'Florianópolis',
   'SC',
   'America/Sao_Paulo',
-  '/brand/smart-campus-logo.svg',
   'sustentabilidade@smart-campus.edu.br',
   '/campus-map.svg',
   'Mapa do campus sede com blocos acadêmicos, laboratórios e áreas verdes',
@@ -74,7 +73,6 @@ ON CONFLICT (slug) DO UPDATE SET
   city = EXCLUDED.city,
   state = EXCLUDED.state,
   timezone = EXCLUDED.timezone,
-  "logoUrl" = COALESCE("University"."logoUrl", EXCLUDED."logoUrl"),
   "contactEmail" = EXCLUDED."contactEmail",
   "mapImageUrl" = COALESCE("University"."mapImageUrl", EXCLUDED."mapImageUrl"),
   "mapDescription" = COALESCE("University"."mapDescription", EXCLUDED."mapDescription"),

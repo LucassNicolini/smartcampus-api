@@ -25,7 +25,6 @@ export const universitySchema = z
     state: z.string().nullable(),
     timezone: z.string(),
     contactEmail: z.string().nullable(),
-    logoUrl: z.string().nullable(),
     mapImageUrl: z.string().nullable().describe('Imagem do mapa do campus'),
     mapDescription: z.string().nullable(),
     isActive: z.boolean(),
@@ -259,7 +258,6 @@ export const publicUniversitySchema = z
     acronym: z.string().nullable(),
     city: z.string().nullable(),
     state: z.string().nullable(),
-    logoUrl: z.string().nullable(),
     mapImageUrl: z.string().nullable(),
     mapDescription: z.string().nullable(),
   })
@@ -271,7 +269,6 @@ export const publicUniversityListItemSchema = z
     slug: z.string(),
     name: z.string(),
     acronym: z.string().nullable(),
-    logoUrl: z.string().nullable(),
     city: z.string().nullable(),
     state: z.string().nullable(),
     _count: z.object({ activities: z.number().int() }),
@@ -351,7 +348,6 @@ export const sessionUniversitySchema = z
     id: z.string().uuid(),
     slug: z.string(),
     name: z.string(),
-    logoUrl: z.string().nullable(),
     timezone: z.string().describe('Fuso usado para calcular a expiração do token'),
   })
   .nullable()
@@ -383,7 +379,6 @@ export const profileResponseSchema = z
           slug: z.string(),
           name: z.string(),
           acronym: z.string().nullable(),
-          logoUrl: z.string().nullable(),
           mapImageUrl: z.string().nullable(),
         })
         .nullable(),
@@ -394,7 +389,6 @@ export const profileResponseSchema = z
         slug: z.string(),
         name: z.string(),
         acronym: z.string().nullable(),
-        logoUrl: z.string().nullable(),
         mapImageUrl: z.string().nullable(),
       })
       .nullable(),

@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify'
 import type { WebSocket } from 'ws'
 import { z } from 'zod'
+import type { UserRole } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
+import { activityAccessWhere, isAdministrator } from '../lib/permissions.js'
 import {
   activityChannel,
   publicUniversityChannel,
@@ -9,12 +11,13 @@ import {
   subscribe,
   subscriptionsOf,
   universityChannel,
+  managerUniversityChannel,
   unsubscribe,
 } from './hub.js'
 
 type TokenPayload = {
   sub: string
-  role: string
+  role: UserRole
   universityId: string | null
 }
 
@@ -43,7 +46,14 @@ async function resolveToken(app: FastifyInstance, token?: string): Promise<Token
   if (!token) return null
 
   try {
-    return app.jwt.verify<TokenPayload>(token)
+    const payload = app.jwt.verify<TokenPayload>(token)
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, isActive: true, role: true, universityId: true },
+    })
+    return user?.isActive
+      ? { sub: user.id, role: user.role, universityId: user.universityId }
+      : null
   } catch {
     return null
   }
@@ -59,6 +69,19 @@ async function authorizeActivity(
   activityId: string,
   user: TokenPayload | null,
 ): Promise<{ activityId: string; universityId: string } | null> {
+  if (user && !isAdministrator(user.role)) {
+    if (!user.universityId) return null
+    const ownActivity = await prisma.activity.findFirst({
+      where: {
+        ...activityAccessWhere({ userId: user.sub, role: user.role }, user.universityId),
+        id: activityId,
+      },
+      select: { id: true, universityId: true },
+    })
+    return ownActivity
+      ? { activityId: ownActivity.id, universityId: ownActivity.universityId }
+      : null
+  }
   const activity = await prisma.activity.findUnique({
     where: { id: activityId },
     select: { id: true, universityId: true, isPublic: true },
@@ -111,7 +134,12 @@ export async function websocketRoutes(app: FastifyInstance): Promise<void> {
     }
 
     if (universityId && canAccessUniversity(user, universityId)) {
-      subscribe(socket, universityChannel(universityId))
+      subscribe(
+        socket,
+        user && isAdministrator(user.role)
+          ? universityChannel(universityId)
+          : managerUniversityChannel(universityId),
+      )
     } else if (universityId && !activityId) {
       // Visitante do mapa público: recebe os avisos da universidade, sem dados.
       subscribe(socket, publicUniversityChannel(universityId))
@@ -154,7 +182,12 @@ export async function websocketRoutes(app: FastifyInstance): Promise<void> {
       }
 
       if (message.data.universityId && canAccessUniversity(user, message.data.universityId)) {
-        subscribe(socket, universityChannel(message.data.universityId))
+        subscribe(
+          socket,
+          user && isAdministrator(user.role)
+            ? universityChannel(message.data.universityId)
+            : managerUniversityChannel(message.data.universityId),
+        )
       }
 
       socket.send(JSON.stringify({ event: 'subscriptions', channels: subscriptionsOf(socket) }))

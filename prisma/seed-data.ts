@@ -10,7 +10,6 @@ export const seedUniversity = {
   city: 'Florianópolis',
   state: 'SC',
   timezone: 'America/Sao_Paulo',
-  logoUrl: '/brand/smart-campus-logo.svg',
   contactEmail: 'sustentabilidade@smart-campus.edu.br',
   mapImageUrl: '/campus-map.svg',
   mapDescription: 'Mapa do campus sede com blocos acadêmicos, laboratórios e áreas verdes',

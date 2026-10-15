@@ -28,11 +28,10 @@ function getClient(): S3Client {
   return client
 }
 
-export type UploadTarget = 'university-map' | 'university-logo' | 'category-icon'
+export type UploadTarget = 'university-map' | 'category-icon'
 
 const folders: Record<UploadTarget, string> = {
   'university-map': 'universities/maps',
-  'university-logo': 'universities/logos',
   'category-icon': 'categories/icons',
 }
 

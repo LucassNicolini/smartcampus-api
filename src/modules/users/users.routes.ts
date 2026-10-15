@@ -57,6 +57,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
   const typed = app.withTypeProvider<ZodTypeProvider>()
 
   typed.addHook('preHandler', app.authenticate)
+  typed.addHook('preHandler', app.authorize('UNIVERSITY_ADMIN'))
 
   typed.get(
     '/',
