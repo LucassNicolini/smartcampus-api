@@ -8,8 +8,8 @@ export const externalUrlSchema = z
   .string()
   .trim()
   .max(500)
-  .url('Provide a valid URL')
-  .refine((value) => /^https?:\/\//i.test(value), 'The URL must start with http:// or https://')
+  .url('Informe um link válido.')
+  .refine((value) => /^https?:\/\//i.test(value), 'O link deve começar com http:// ou https://.')
 
 export const createActivitySchema = z.object({
   title: z.string().min(3).max(50),
@@ -34,7 +34,7 @@ export const createActivitySchema = z.object({
     .describe(
       'Usuários responsáveis pela atividade. Enviar a lista substitui os responsáveis atuais.',
     ),
-  categoryIds: z.array(z.string().uuid()).min(1, 'Select at least one category'),
+  categoryIds: z.array(z.string().uuid()).min(1, 'Selecione pelo menos uma categoria.'),
 })
 
 export const updateActivitySchema = createActivitySchema
@@ -48,7 +48,7 @@ export const locationSchema = z
     locationLabel: z.string().max(50).optional().nullable(),
   })
   .refine((value) => (value.mapX === null) === (value.mapY === null), {
-    message: 'Both coordinates must be provided or cleared together',
+    message: 'Preencha ou limpe as duas coordenadas juntas.',
     path: ['mapY'],
   })
   .transform((value) => (value.mapX === null ? { ...value, locationLabel: null } : value))

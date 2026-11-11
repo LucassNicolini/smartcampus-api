@@ -25,7 +25,6 @@ import { publish } from '../../ws/hub.js'
 
 const universityBaseSchema = z.object({
   name: z.string().min(3).max(80),
-  acronym: z.string().max(20).optional().nullable(),
   city: z.string().max(50).optional().nullable(),
   state: z.string().max(50).optional().nullable(),
   timezone: z.string().max(60).optional(),
@@ -79,7 +78,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listUniversities',
         summary: 'Lista as universidades visíveis para a sessão',
         description:
-          'Um SUPER_ADMIN vê todas as universidades; os demais perfis veem apenas a própria. Aceita busca por nome, slug ou sigla e filtro por situação.',
+          'Um SUPER_ADMIN vê todas as universidades; os demais perfis veem apenas a própria. Aceita busca por nome ou slug e filtro por situação.',
         querystring: listQuerySchema,
         security: [{ bearerAuth: [] }],
         response: {
@@ -102,7 +101,6 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
               OR: [
                 { name: { contains: search, mode: 'insensitive' as const } },
                 { slug: { contains: search, mode: 'insensitive' as const } },
-                { acronym: { contains: search, mode: 'insensitive' as const } },
               ],
             }
           : {}),
@@ -146,7 +144,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         include: universityWithCountsInclude,
       })
 
-      if (!university) throw new NotFoundError('University')
+      if (!university) throw new NotFoundError('Universidade não encontrada.')
 
       if (!isAdministrator(request.auth!.role)) {
         const activityWhere = activityAccessWhere(request.auth!, universityId)
@@ -186,7 +184,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request, reply) => {
       if (request.auth!.role !== 'SUPER_ADMIN') {
-        throw new ForbiddenError('Only a super administrator can create universities')
+        throw new ForbiddenError('Somente o superadministrador pode cadastrar universidades.')
       }
 
       const { admin, slug, ...data } = request.body
@@ -201,7 +199,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
 
       if (adminEmail) {
         const taken = await prisma.user.findUnique({ where: { email: adminEmail } })
-        if (taken) throw new ConflictError('This email is already in use')
+        if (taken) throw new ConflictError('Este e-mail já está em uso.')
       }
 
       const university = await prisma.$transaction(async (tx) => {
@@ -314,7 +312,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         where: { slug: request.params.slug },
       })
 
-      if (!university) throw new NotFoundError('University')
+      if (!university) throw new NotFoundError('Universidade não encontrada.')
       request.assertUniversity(university.id)
 
       return university
@@ -344,7 +342,7 @@ export async function universitiesRoutes(app: FastifyInstance): Promise<void> {
         where: { id: request.params.id },
       })
 
-      if (!university) throw new NotFoundError('University')
+      if (!university) throw new NotFoundError('Universidade não encontrada.')
       request.assertUniversity(university.id)
 
       return university

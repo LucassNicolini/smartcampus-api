@@ -56,10 +56,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         },
       })
 
-      if (!user || !user.isActive) throw new UnauthorizedError('Invalid credentials')
+      if (!user || !user.isActive) throw new UnauthorizedError('E-mail ou senha inválidos.')
 
       const valid = await verifyPassword(password, user.passwordHash)
-      if (!valid) throw new UnauthorizedError('Invalid credentials')
+      if (!valid) throw new UnauthorizedError('E-mail ou senha inválidos.')
 
       await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
 
@@ -122,7 +122,6 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
               id: true,
               slug: true,
               name: true,
-              acronym: true,
               mapImageUrl: true,
             },
           },
@@ -159,7 +158,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       })
 
       const valid = await verifyPassword(request.body.currentPassword, current.passwordHash)
-      if (!valid) throw new UnauthorizedError('Current password does not match')
+      if (!valid) throw new UnauthorizedError('A senha atual está incorreta.')
 
       await prisma.user.update({
         where: { id: current.id },

@@ -133,7 +133,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         select: userSelect,
       })
 
-      if (!user) throw new NotFoundError('User')
+      if (!user) throw new NotFoundError('Usuário não encontrado.')
 
       return user
     },
@@ -162,11 +162,11 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
       const { password, email, role, ...rest } = request.body
 
       if (role === 'SUPER_ADMIN' && request.auth!.role !== 'SUPER_ADMIN') {
-        throw new ForbiddenError('Only a super administrator can grant this role')
+        throw new ForbiddenError('Somente o superadministrador pode atribuir este perfil.')
       }
 
       const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } })
-      if (existing) throw new ConflictError('This email is already in use')
+      if (existing) throw new ConflictError('Este e-mail já está em uso.')
 
       const slug = await buildUniqueSlug(rest.name, async (candidate) => {
         const found = await prisma.user.findFirst({ where: { universityId, slug: candidate } })
@@ -216,20 +216,20 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true, role: true },
       })
 
-      if (!current) throw new NotFoundError('User')
+      if (!current) throw new NotFoundError('Usuário não encontrado.')
 
       const { password, email, role, ...rest } = request.body
 
       if (role === 'SUPER_ADMIN' && request.auth!.role !== 'SUPER_ADMIN') {
-        throw new ForbiddenError('Only a super administrator can grant this role')
+        throw new ForbiddenError('Somente o superadministrador pode atribuir este perfil.')
       }
 
       if (current.id === request.auth!.userId) {
         if (rest.isActive === false) {
-          throw new ForbiddenError('You cannot deactivate your own account')
+          throw new ForbiddenError('Você não pode desativar sua própria conta.')
         }
         if (role && role !== current.role) {
-          throw new ForbiddenError('You cannot change your own role')
+          throw new ForbiddenError('Você não pode alterar seu próprio perfil.')
         }
       }
 
@@ -237,7 +237,7 @@ export async function usersRoutes(app: FastifyInstance): Promise<void> {
         const duplicated = await prisma.user.findFirst({
           where: { email: email.toLowerCase(), id: { not: current.id } },
         })
-        if (duplicated) throw new ConflictError('This email is already in use')
+        if (duplicated) throw new ConflictError('Este e-mail já está em uso.')
       }
 
       return prisma.user.update({

@@ -29,7 +29,6 @@ model University {
   id             String   @id @default(uuid()) @db.Uuid
   slug           String   @unique
   name           String
-  acronym        String?
   city           String?
   state          String?
   timezone       String   @default("America/Sao_Paulo")

@@ -38,7 +38,7 @@ export function assertRoleCanManageKind(role: UserRole, kind: ActivityKind): voi
 
   if (allowed && allowed !== kind) {
     throw new ForbiddenError(
-      allowed === 'ACTION' ? 'This user only manages actions' : 'This user only manages projects',
+      allowed === 'ACTION' ? 'Seu perfil permite gerenciar apenas ações.' : 'Seu perfil permite gerenciar apenas projetos.',
     )
   }
 }
@@ -58,7 +58,7 @@ export async function assertCategoriesAvailable(
   })
 
   if (found !== unique.length) {
-    throw new UnprocessableError('One or more categories are not available for this university')
+    throw new UnprocessableError('Uma ou mais categorias não estão disponíveis para esta universidade.')
   }
 }
 
@@ -73,7 +73,7 @@ export async function assertResponsiblesBelong(
   const found = await prisma.user.count({ where: { id: { in: unique }, universityId } })
 
   if (found !== unique.length) {
-    throw new UnprocessableError('One or more responsible users do not belong to this university')
+    throw new UnprocessableError('Um ou mais responsáveis não pertencem a esta universidade.')
   }
 }
 
@@ -82,7 +82,7 @@ export async function assertResponsiblesBelong(
  */
 export function resolveExternalUrl(kind: ActivityKind, externalUrl?: string | null): string | null {
   if (kind === 'ACTION') return null
-  if (!externalUrl) throw new UnprocessableError('Projects require an external link (externalUrl)')
+  if (!externalUrl) throw new UnprocessableError('Informe o link externo do projeto.')
   return externalUrl
 }
 

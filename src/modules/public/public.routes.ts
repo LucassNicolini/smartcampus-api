@@ -51,7 +51,6 @@ async function findUniversityBySlug(slug: string) {
       id: true,
       slug: true,
       name: true,
-      acronym: true,
       city: true,
       state: true,
       mapImageUrl: true,
@@ -59,7 +58,7 @@ async function findUniversityBySlug(slug: string) {
     },
   })
 
-  if (!university) throw new NotFoundError('University')
+  if (!university) throw new NotFoundError('Universidade não encontrada.')
 
   return university
 }
@@ -90,7 +89,6 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           id: true,
           slug: true,
           name: true,
-          acronym: true,
           city: true,
           state: true,
           _count: { select: { activities: true } },
@@ -235,6 +233,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           slug: true,
           title: true,
           summary: true,
+          description: true,
           kind: true,
           status: true,
           locationLabel: true,
@@ -311,7 +310,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         },
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
 
       return { university, activity: await withMovementTotal(serializeActivity(activity)) }
     },
@@ -353,7 +352,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true },
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
 
       const where = { activityId: activity.id }
 

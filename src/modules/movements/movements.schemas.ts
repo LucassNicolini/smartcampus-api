@@ -4,7 +4,7 @@ import { paginationSchema } from '../../schemas/common.js'
 export const createMovementSchema = z.object({
   name: z.string().trim().min(3).max(80),
   description: z.string().trim().min(3).max(400),
-  quantity: z.coerce.number().positive('The quantity must be greater than zero'),
+  quantity: z.coerce.number().positive('A quantidade deve ser maior que zero.'),
   movedAt: z.coerce.date().describe('Data em que a ação foi realizada'),
 })
 

@@ -57,7 +57,7 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
   app.decorateRequest('tenantId', function tenantId(this: FastifyRequest) {
     const resolved = this.optionalTenantId()
     if (!resolved) {
-      throw new ForbiddenError('A university scope is required for this operation')
+      throw new ForbiddenError('Selecione uma universidade para realizar esta operação.')
     }
     return resolved
   })
@@ -81,7 +81,7 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
       if (this.auth?.role === 'SUPER_ADMIN') return
       const scope = this.optionalTenantId()
       if (scope !== universityId) {
-        throw new ForbiddenError('This resource belongs to another university')
+        throw new ForbiddenError('Este recurso pertence a outra universidade.')
       }
     },
   )
@@ -108,7 +108,7 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
     })
 
     if (!user || !user.isActive) {
-      throw new UnauthorizedError('User is inactive or no longer exists')
+      throw new UnauthorizedError('Sua conta está inativa ou não existe mais.')
     }
 
     request.auth.role = user.role
@@ -123,7 +123,7 @@ export const authPlugin = fp(async (app: FastifyInstance) => {
         if (roles.length === 0) return
         if (request.auth.role === 'SUPER_ADMIN') return
         if (!roles.includes(request.auth.role)) {
-          throw new ForbiddenError('Your role cannot perform this operation')
+          throw new ForbiddenError('Seu perfil não tem permissão para realizar esta operação.')
         }
       },
   )

@@ -97,8 +97,10 @@ Pare o web antes de executar `down` na API para liberar a rede compartilhada.
 | `npm run prisma:deploy`  | Aplica as migrations pendentes (sem criar)     |
 | `npm run db:seed`        | Cria as ODS, uma universidade e 3 usuários     |
 | `npm run db:seed:sql`    | Gera o `prisma/seed.sql` a partir do seed-data |
-| `npm run db:reset`       | Recria o banco e roda o seed                   |
+| `npm run db:reset`       | Recria o esquema e reaplica as migrations      |
 | `npm run docs:export`    | Gera o `openapi.json` a partir das rotas       |
+
+Após o reset, execute `npm run db:seed` para repor os dados iniciais.
 
 ## Configuração do Prisma
 
@@ -166,11 +168,11 @@ Pontos importantes:
 - Todas as chaves primárias são **UUID** e todas as tabelas de domínio possuem **slug** (`@@unique([universityId, slug])`), menos `ActivityMovement`, que só é acessada pela atividade.
 - `Activity.mapX` e `Activity.mapY` guardam a posição do pin **em porcentagem** (0–100) da imagem do mapa do campus, o que mantém o pin correto em qualquer resolução.
 - As 17 ODS são categorias de sistema, compartilhadas por todas as universidades e não editáveis. Cada universidade pode criar categorias próprias, sempre com uma imagem vetorial (`iconUrl`).
-- `Activity.externalUrl` guarda o link externo dos **projetos** (URL `http`/`https`, até 500 caracteres). É obrigatório quando o tipo final é `PROJECT`, tanto no `POST` quanto no `PATCH` (no `PATCH` vale o valor enviado ou o já gravado), e fica nulo nas ações; projetos antigos, criados antes do campo, continuam com nulo no banco. Projeto sem link devolve `422` (`Projects require an external link (externalUrl)`).
+- `Activity.externalUrl` guarda o link externo dos **projetos** (URL `http`/`https`, até 500 caracteres). É obrigatório quando o tipo final é `PROJECT`, tanto no `POST` quanto no `PATCH` (no `PATCH` vale o valor enviado ou o já gravado), e fica nulo nas ações; projetos antigos, criados antes do campo, continuam com nulo no banco. Projeto sem link devolve `422` (`Informe o link externo do projeto.`).
 - `ActivityMovement` registra o que foi realizado em uma **ação**: nome (3–80 caracteres), descrição (3–400), quantidade (`Float` maior que zero, aceita decimais), data da movimentação (`movedAt`, obrigatória) e quem lançou (`createdById`, relação `MovementCreatedBy`, vira nulo se o usuário sair). A chave para a atividade é `onDelete: Cascade` e o índice `(activityId, movedAt)` sustenta as listas por data. Movimentações não são editadas nem excluídas.
 - As listas e os detalhes de atividade (internos e públicos) devolvem `externalUrl`, `_count.movements` e `movementsTotal` (soma das quantidades).
 - Uma atividade pode ter **vários responsáveis**: a tabela `ActivityResponsible` liga atividade e usuário. Nas rotas, `responsibleIds` (entrada) e `responsibles` (saída) substituem o antigo `responsibleId`.
-- O schema só tem colunas que alguma tela usa. `University`, por exemplo, guarda nome, sigla, cidade, estado, e-mail de contato, a imagem do mapa e a descrição dele — nada de site, cores ou dimensões da imagem (a proporção do mapa é medida da própria imagem no front).
+- O schema só tem colunas que alguma tela usa. `University`, por exemplo, guarda nome, cidade, estado, e-mail de contato, a imagem do mapa e a descrição dele — nada de site, cores ou dimensões da imagem (a proporção do mapa é medida da própria imagem no front).
 - As exceções são colunas de infraestrutura, que não aparecem em tela mas sustentam funcionalidades: `slug` (rotas), `University.timezone` (expiração do token à meia-noite), `University.isActive` (tenant fora do ar), `createdById` (autoria das movimentações) e `createdAt`/`updatedAt`.
 - **Nada é apagado pela API**: não existem rotas `DELETE` para universidades, usuários, categorias, atividades ou movimentações. Para retirar algo de circulação use `isActive = false` (usuários e categorias) ou o `status` da atividade.
 

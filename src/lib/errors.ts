@@ -13,25 +13,25 @@ export class AppError extends Error {
 }
 
 export class UnauthorizedError extends AppError {
-  constructor(message = 'Authentication required') {
+  constructor(message = 'Entre na sua conta para continuar.') {
     super(message, 401, 'UNAUTHORIZED')
   }
 }
 
 export class ForbiddenError extends AppError {
-  constructor(message = 'You do not have access to this resource') {
+  constructor(message = 'Você não tem permissão para acessar este recurso.') {
     super(message, 403, 'FORBIDDEN')
   }
 }
 
 export class NotFoundError extends AppError {
-  constructor(resource = 'Resource') {
-    super(`${resource} not found`, 404, 'NOT_FOUND')
+  constructor(message = 'Recurso não encontrado.') {
+    super(message, 404, 'NOT_FOUND')
   }
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Resource already exists') {
+  constructor(message = 'Já existe um registro com esses dados.') {
     super(message, 409, 'CONFLICT')
   }
 }

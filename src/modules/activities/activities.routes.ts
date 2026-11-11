@@ -223,7 +223,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         include: activityInclude,
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
 
       return withMovementTotal(serializeActivity(activity))
     },
@@ -254,7 +254,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         include: activityInclude,
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
 
       return withMovementTotal(serializeActivity(activity))
     },
@@ -291,7 +291,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         !isAdministrator(request.auth!.role) &&
         requestedResponsibles.some((id) => id !== request.auth!.userId)
       ) {
-        throw new ForbiddenError('Only administrators can assign other responsible users')
+        throw new ForbiddenError('Somente administradores podem indicar outros usuários como responsáveis.')
       }
       const responsibleIds = isAdministrator(request.auth!.role)
         ? requestedResponsibles
@@ -362,12 +362,12 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true, kind: true, externalUrl: true },
       })
 
-      if (!current) throw new NotFoundError('Activity')
+      if (!current) throw new NotFoundError('Atividade não encontrada.')
 
       const { categoryIds, responsibleIds, externalUrl, ...data } = request.body
 
       if (!isAdministrator(request.auth!.role) && responsibleIds !== undefined) {
-        throw new ForbiddenError('Only administrators can change responsible users')
+        throw new ForbiddenError('Somente administradores podem alterar os responsáveis.')
       }
 
       if (data.kind) assertRoleCanManageKind(request.auth!.role, data.kind)
@@ -443,7 +443,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true },
       })
 
-      if (!current) throw new NotFoundError('Activity')
+      if (!current) throw new NotFoundError('Atividade não encontrada.')
 
       const activity = await prisma.activity.update({
         where: { id: current.id },

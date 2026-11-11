@@ -12,19 +12,24 @@ import {
   validatorCompiler,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod'
+import { z } from 'zod'
 import { swaggerOptions, swaggerUiOptions } from './docs/openapi.js'
 import { componentSchemas } from './docs/schemas.js'
 import { corsOrigins, env } from './env.js'
 import { authPlugin } from './plugins/auth.js'
 import { errorHandler } from './plugins/error-handler.js'
+import { AppError } from './lib/errors.js'
 import fastifyMultipart from '@fastify/multipart'
 import fastifyStatic from '@fastify/static'
 import { mkdir } from 'node:fs/promises'
 import { localUploadRoot } from './lib/storage.js'
 import { registerRoutes } from './routes.js'
+import { validationMessages } from './schemas/validation-messages.js'
 import { websocketRoutes } from './ws/routes.js'
 
 export async function buildApp(): Promise<FastifyInstance> {
+  z.setErrorMap(validationMessages)
+
   const app = Fastify({
     logger: {
       level: env.LOG_LEVEL,
@@ -62,10 +67,12 @@ export async function buildApp(): Promise<FastifyInstance> {
       }
       return `ip:${request.ip}`
     },
-    errorResponseBuilder: (_request, context) => ({
-      code: 'RATE_LIMIT_EXCEEDED',
-      message: `Too many requests. Try again in ${context.after}.`,
-    }),
+    errorResponseBuilder: (_request, context) =>
+      new AppError(
+        'Muitas solicitações. Aguarde um momento e tente novamente.',
+        context.statusCode,
+        'RATE_LIMIT_EXCEEDED',
+      ),
   })
 
   await app.register(fastifyMultipart, {

@@ -49,7 +49,7 @@ async function assertCategoryNameAvailable(
     select: { id: true },
   })
 
-  if (duplicated) throw new ConflictError('There is already a category with this name')
+  if (duplicated) throw new ConflictError('Já existe uma categoria com esse nome.')
 }
 
 const categorySelect = {
@@ -157,7 +157,7 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
         },
       })
 
-      if (!category) throw new NotFoundError('Category')
+      if (!category) throw new NotFoundError('Categoria não encontrada.')
 
       return category
     },
@@ -229,9 +229,9 @@ export async function categoriesRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true, universityId: true, isSystem: true },
       })
 
-      if (!current) throw new NotFoundError('Category')
+      if (!current) throw new NotFoundError('Categoria não encontrada.')
       if (current.isSystem || current.universityId !== universityId) {
-        throw new ForbiddenError('Default SDG categories cannot be changed')
+        throw new ForbiddenError('As categorias padrão dos ODS não podem ser alteradas.')
       }
 
       if (request.body.name) {

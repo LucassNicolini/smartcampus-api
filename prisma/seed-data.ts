@@ -6,7 +6,6 @@ export const seedPassword = 'smart@123456'
 export const seedUniversity = {
   slug: 'smart-campus',
   name: 'Universidade Smart Campus',
-  acronym: 'USC',
   city: 'Florianópolis',
   state: 'SC',
   timezone: 'America/Sao_Paulo',

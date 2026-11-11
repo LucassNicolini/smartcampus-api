@@ -15,13 +15,13 @@ export const sortOrderSchema = z.enum(['asc', 'desc']).default('desc')
 
 export const hexColorSchema = z
   .string()
-  .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Use a hexadecimal color, e.g. #0f766e')
+  .regex(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, 'Informe uma cor hexadecimal, como #0f766e.')
 
 export const slugSchema = z
   .string()
   .min(2)
   .max(80)
-  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens')
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use palavras em letras minúsculas separadas por hífens.')
 
 export const csvListSchema = z
   .union([z.string(), z.array(z.string())])

@@ -85,7 +85,7 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
     async (request, reply) => {
       const file = await request.file()
 
-      if (!file) throw new AppError('Send the image in the file field', 422, 'VALIDATION_ERROR')
+      if (!file) throw new AppError('Selecione uma imagem para enviar.', 422, 'VALIDATION_ERROR')
 
       const target = fileTargetSchema.safeParse(
         typeof file.fields.target === 'object' &&
@@ -96,14 +96,14 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
       )
 
       if (!target.success) {
-        throw new AppError('Invalid or missing upload target', 422, 'VALIDATION_ERROR')
+        throw new AppError('Informe um destino válido para a imagem.', 422, 'VALIDATION_ERROR')
       }
 
       const contentType = fileContentTypeSchema.safeParse(file.mimetype)
 
       if (!contentType.success) {
         throw new AppError(
-          'Only PNG, JPEG, WEBP or SVG images are accepted',
+          'Envie uma imagem em PNG, JPEG, WebP ou SVG.',
           422,
           'VALIDATION_ERROR',
         )
@@ -112,7 +112,7 @@ Aceita PNG, JPEG, WEBP e SVG até o limite de \`R2_UPLOAD_MAX_SIZE\`.`,
       const body = await file.toBuffer()
 
       if (body.byteLength > env.R2_UPLOAD_MAX_SIZE) {
-        throw new AppError('Image is larger than the allowed size', 413, 'PAYLOAD_TOO_LARGE')
+        throw new AppError('A imagem excede o tamanho permitido.', 413, 'PAYLOAD_TOO_LARGE')
       }
 
       const universityId = request.auth!.universityId
@@ -164,7 +164,7 @@ A chave do objeto é prefixada pelo slug da universidade, o que mantém os arqui
     async (request) => {
       if (!storageEnabled()) {
         throw new AppError(
-          'Object storage is not configured. Fill the R2 variables in the .env file.',
+          'O armazenamento de imagens ainda não foi configurado.',
           503,
           'STORAGE_NOT_CONFIGURED',
         )
@@ -173,7 +173,7 @@ A chave do objeto é prefixada pelo slug da universidade, o que mantém os arqui
       const { target, fileName, contentType, size } = request.body
 
       if (size && size > env.R2_UPLOAD_MAX_SIZE) {
-        throw new AppError('File exceeds the maximum allowed size', 413, 'FILE_TOO_LARGE')
+        throw new AppError('O arquivo excede o tamanho permitido.', 413, 'FILE_TOO_LARGE')
       }
 
       const universityId = request.tenantId()
@@ -212,7 +212,7 @@ A chave do objeto é prefixada pelo slug da universidade, o que mantém os arqui
     async (request, reply) => {
       if (!storageEnabled()) {
         throw new AppError(
-          'Object storage is not configured. Fill the R2 variables in the .env file.',
+          'O armazenamento de imagens ainda não foi configurado.',
           503,
           'STORAGE_NOT_CONFIGURED',
         )
@@ -226,7 +226,7 @@ A chave do objeto é prefixada pelo slug da universidade, o que mantém os arqui
       })
 
       if (!request.query.key.includes(university.slug)) {
-        throw new AppError('This object does not belong to your university', 403, 'FORBIDDEN')
+        throw new AppError('Este arquivo não pertence à sua universidade.', 403, 'FORBIDDEN')
       }
 
       await deleteObject(request.query.key)

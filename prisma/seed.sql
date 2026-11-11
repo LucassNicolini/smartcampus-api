@@ -51,14 +51,13 @@ WHERE NOT EXISTS (
 
 -- 2. Universidade dos usuários criados abaixo.
 INSERT INTO "University" (
-  id, slug, name, acronym, city, state, timezone,
+  id, slug, name, city, state, timezone,
   "contactEmail", "mapImageUrl", "mapDescription", "isActive", "createdAt", "updatedAt"
 )
 VALUES (
   gen_random_uuid(),
   'smart-campus',
   'Universidade Smart Campus',
-  'USC',
   'Florianópolis',
   'SC',
   'America/Sao_Paulo',
@@ -69,7 +68,6 @@ VALUES (
 )
 ON CONFLICT (slug) DO UPDATE SET
   name = EXCLUDED.name,
-  acronym = EXCLUDED.acronym,
   city = EXCLUDED.city,
   state = EXCLUDED.state,
   timezone = EXCLUDED.timezone,
@@ -93,9 +91,9 @@ SELECT
 FROM "University" universidade
 CROSS JOIN (
   VALUES
-    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'UNIVERSITY_ADMIN'),
-    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'PROJECT_MANAGER'),
-    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$oEjQYfo4nmtfII1LxKlmQuws2KmaEkRi0DI7luXwbT8aRF6H./XIe', 'ACTION_MANAGER')
+    ('administrador', 'Marina Souza', 'admin@smartcampus.dev', '$2b$10$PUbqKaDSSxJw2t/ohvI3/OEVldR2a17HS1Fi3Qkhb8KrshBl2X6DW', 'UNIVERSITY_ADMIN'),
+    ('gestao-de-projetos', 'Rafael Lima', 'projetos@smartcampus.dev', '$2b$10$PUbqKaDSSxJw2t/ohvI3/OEVldR2a17HS1Fi3Qkhb8KrshBl2X6DW', 'PROJECT_MANAGER'),
+    ('gestao-de-acoes', 'Beatriz Alves', 'acoes@smartcampus.dev', '$2b$10$PUbqKaDSSxJw2t/ohvI3/OEVldR2a17HS1Fi3Qkhb8KrshBl2X6DW', 'ACTION_MANAGER')
 ) AS dados(slug, name, email, "passwordHash", role)
 WHERE universidade.slug = 'smart-campus'
 ON CONFLICT (email) DO UPDATE SET

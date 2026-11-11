@@ -102,7 +102,7 @@ export async function websocketRoutes(app: FastifyInstance): Promise<void> {
     const parsedQuery = querySchema.safeParse(request.query)
 
     if (!parsedQuery.success) {
-      socket.close(1008, 'invalid query')
+      socket.close(1008, 'Parâmetros de conexão inválidos.')
       return
     }
 

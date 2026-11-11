@@ -63,7 +63,7 @@ export async function movementsRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true },
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
 
       const where = { activityId: activity.id }
 
@@ -119,9 +119,9 @@ export async function movementsRoutes(app: FastifyInstance): Promise<void> {
         select: { id: true, kind: true },
       })
 
-      if (!activity) throw new NotFoundError('Activity')
+      if (!activity) throw new NotFoundError('Atividade não encontrada.')
       if (activity.kind !== 'ACTION') {
-        throw new UnprocessableError('Movements can only be added to actions')
+        throw new UnprocessableError('Só é possível registrar movimentações em ações.')
       }
 
       assertRoleCanManageKind(request.auth!.role, activity.kind)

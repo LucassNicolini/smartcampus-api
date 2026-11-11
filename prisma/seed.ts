@@ -40,7 +40,6 @@ async function seedInstitution() {
 
   const identity = {
     name: seedUniversity.name,
-    acronym: seedUniversity.acronym,
     city: seedUniversity.city,
     state: seedUniversity.state,
     timezone: seedUniversity.timezone,

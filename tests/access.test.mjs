@@ -27,7 +27,6 @@ const university = {
   id: universityId,
   slug: 'test',
   name: 'Test University',
-  acronym: null,
   city: null,
   state: null,
   timezone: 'America/Sao_Paulo',

@@ -435,10 +435,6 @@
                   "name": {
                     "type": "string"
                   },
-                  "acronym": {
-                    "type": "string",
-                    "nullable": true
-                  },
                   "mapImageUrl": {
                     "type": "string",
                     "nullable": true
@@ -448,7 +444,6 @@
                   "id",
                   "slug",
                   "name",
-                  "acronym",
                   "mapImageUrl"
                 ],
                 "additionalProperties": false,
@@ -479,10 +474,6 @@
               "name": {
                 "type": "string"
               },
-              "acronym": {
-                "type": "string",
-                "nullable": true
-              },
               "mapImageUrl": {
                 "type": "string",
                 "nullable": true
@@ -492,7 +483,6 @@
               "id",
               "slug",
               "name",
-              "acronym",
               "mapImageUrl"
             ],
             "additionalProperties": false,
@@ -519,10 +509,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "acronym": {
-            "type": "string",
-            "nullable": true
           },
           "city": {
             "type": "string",
@@ -566,7 +552,6 @@
           "id",
           "slug",
           "name",
-          "acronym",
           "city",
           "state",
           "timezone",
@@ -593,10 +578,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "acronym": {
-            "type": "string",
-            "nullable": true
           },
           "city": {
             "type": "string",
@@ -660,7 +641,6 @@
           "id",
           "slug",
           "name",
-          "acronym",
           "city",
           "state",
           "timezone",
@@ -1686,10 +1666,6 @@
           "name": {
             "type": "string"
           },
-          "acronym": {
-            "type": "string",
-            "nullable": true
-          },
           "city": {
             "type": "string",
             "nullable": true
@@ -1711,7 +1687,6 @@
           "id",
           "slug",
           "name",
-          "acronym",
           "city",
           "state",
           "mapImageUrl",
@@ -1732,10 +1707,6 @@
           },
           "name": {
             "type": "string"
-          },
-          "acronym": {
-            "type": "string",
-            "nullable": true
           },
           "city": {
             "type": "string",
@@ -1762,7 +1733,6 @@
           "id",
           "slug",
           "name",
-          "acronym",
           "city",
           "state",
           "_count"
@@ -1968,6 +1938,10 @@
             "type": "string",
             "nullable": true
           },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -2039,6 +2013,7 @@
           "slug",
           "title",
           "summary",
+          "description",
           "kind",
           "status",
           "locationLabel",
@@ -2933,7 +2908,7 @@
         "tags": [
           "universities"
         ],
-        "description": "Um SUPER_ADMIN vê todas as universidades; os demais perfis veem apenas a própria. Aceita busca por nome, slug ou sigla e filtro por situação.",
+        "description": "Um SUPER_ADMIN vê todas as universidades; os demais perfis veem apenas a própria. Aceita busca por nome ou slug e filtro por situação.",
         "parameters": [
           {
             "schema": {
@@ -3060,11 +3035,6 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 80
-                  },
-                  "acronym": {
-                    "type": "string",
-                    "maxLength": 20,
-                    "nullable": true
                   },
                   "city": {
                     "type": "string",
@@ -3289,11 +3259,6 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 80
-                  },
-                  "acronym": {
-                    "type": "string",
-                    "maxLength": 20,
-                    "nullable": true
                   },
                   "city": {
                     "type": "string",
@@ -3676,11 +3641,6 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 80
-                  },
-                  "acronym": {
-                    "type": "string",
-                    "maxLength": 20,
-                    "nullable": true
                   },
                   "city": {
                     "type": "string",
