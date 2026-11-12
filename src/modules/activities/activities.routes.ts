@@ -30,7 +30,7 @@ import {
 import {
   activityInclude,
   assertCategoriesAvailable,
-  assertRoleCanManageKind,
+  assertRoleCanManageActivityType,
   assertResponsiblesBelong,
   resolveExternalUrl,
   serializeActivity,
@@ -74,7 +74,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         page,
         perPage,
         search,
-        kind,
+        type,
         status,
         categories,
         onlyWithLocation,
@@ -88,7 +88,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
       const where: Prisma.ActivityWhereInput = {
         universityId,
         AND: [activityAccessWhere(request.auth!, universityId)],
-        ...(kind ? { kind } : {}),
+        ...(type ? { type } : {}),
         ...(status ? { status } : {}),
         ...(isPublic === undefined ? {} : { isPublic }),
         ...(onlyWithLocation ? { mapX: { not: null }, mapY: { not: null } } : {}),
@@ -142,7 +142,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         summary: 'Atividades com pin no mapa do campus',
         description:
           'Devolve apenas as atividades que já têm coordenadas gravadas, em formato reduzido, pronto para desenhar os pins no mapa administrativo. As coordenadas mapX e mapY são percentuais da imagem do mapa.',
-        querystring: listActivitiesQuerySchema.pick({ search: true, categories: true, kind: true }),
+        querystring: listActivitiesQuerySchema.pick({ search: true, categories: true, type: true }),
         security: [{ bearerAuth: [] }],
         response: {
           200: collection(activityMapItemSchema),
@@ -152,7 +152,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request) => {
       const universityId = request.tenantId()
-      const { search, categories, kind } = request.query
+      const { search, categories, type } = request.query
 
       const activities = await prisma.activity.findMany({
         where: {
@@ -160,7 +160,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
           AND: [activityAccessWhere(request.auth!, universityId)],
           mapX: { not: null },
           mapY: { not: null },
-          ...(kind ? { kind } : {}),
+          ...(type ? { type } : {}),
           ...(categories.length
             ? {
                 categories: {
@@ -177,7 +177,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
           slug: true,
           title: true,
           summary: true,
-          kind: true,
+          type: true,
           status: true,
           externalUrl: true,
           mapX: true,
@@ -297,9 +297,9 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         ? requestedResponsibles
         : [request.auth!.userId]
 
-      assertRoleCanManageKind(request.auth!.role, data.kind)
+      assertRoleCanManageActivityType(request.auth!.role, data.type)
 
-      const resolvedUrl = resolveExternalUrl(data.kind, externalUrl)
+      const resolvedUrl = resolveExternalUrl(data.type, externalUrl)
 
       await assertCategoriesAvailable(universityId, categoryIds)
       await assertResponsiblesBelong(universityId, responsibleIds)
@@ -359,7 +359,7 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
 
       const current = await prisma.activity.findFirst({
         where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
-        select: { id: true, kind: true, externalUrl: true },
+        select: { id: true, type: true, externalUrl: true },
       })
 
       if (!current) throw new NotFoundError('Atividade não encontrada.')
@@ -370,10 +370,10 @@ export async function activitiesRoutes(app: FastifyInstance): Promise<void> {
         throw new ForbiddenError('Somente administradores podem alterar os responsáveis.')
       }
 
-      if (data.kind) assertRoleCanManageKind(request.auth!.role, data.kind)
+      if (data.type) assertRoleCanManageActivityType(request.auth!.role, data.type)
 
       const resolvedUrl = resolveExternalUrl(
-        data.kind ?? current.kind,
+        data.type ?? current.type,
         externalUrl === undefined ? current.externalUrl : externalUrl,
       )
 

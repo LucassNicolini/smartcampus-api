@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '../../lib/prisma.js'
-import { activityAccessWhere, isAdministrator, managedActivityKind } from '../../lib/permissions.js'
+import { activityAccessWhere, isAdministrator, managedActivityType } from '../../lib/permissions.js'
 import { dashboardOverviewSchema } from '../../schemas/entities.js'
 import { tenantErrors } from '../../schemas/responses.js'
 import { movementSelect } from '../movements/movements.schemas.js'
@@ -44,7 +44,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       const administrator = isAdministrator(request.auth!.role)
       const seriesAccess = administrator
         ? Prisma.empty
-        : Prisma.sql`AND a."kind" = ${managedActivityKind(request.auth!.role)}::"ActivityKind"
+        : Prisma.sql`AND a."type" = ${managedActivityType(request.auth!.role)}::"ActivityType"
             AND EXISTS (
               SELECT 1 FROM "ActivityResponsible" r
               WHERE r."activityId" = a."id" AND r."userId" = ${request.auth!.userId}::uuid
@@ -53,7 +53,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
 
       const [
         activityTotal,
-        byKind,
+        byType,
         byStatus,
         pinned,
         users,
@@ -66,7 +66,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         series,
       ] = await Promise.all([
         prisma.activity.count({ where: activityWhere }),
-        prisma.activity.groupBy({ by: ['kind'], where: activityWhere, _count: { _all: true } }),
+        prisma.activity.groupBy({ by: ['type'], where: activityWhere, _count: { _all: true } }),
         prisma.activity.groupBy({
           by: ['status'],
           where: activityWhere,
@@ -146,8 +146,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
         period: { days: request.query.days, since: since.toISOString() },
         totals: {
           activities: activityTotal,
-          projects: byKind.find((item) => item.kind === 'PROJECT')?._count._all ?? 0,
-          actions: byKind.find((item) => item.kind === 'ACTION')?._count._all ?? 0,
+          projects: byType.find((item) => item.type === 'PROJECT')?._count._all ?? 0,
+          actions: byType.find((item) => item.type === 'ACTION')?._count._all ?? 0,
           pinnedOnMap: pinned,
           users,
           customCategories,
@@ -155,7 +155,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
           movementsInPeriod,
         },
         byStatus: byStatus.map((item) => ({ status: item.status, total: item._count._all })),
-        byKind: byKind.map((item) => ({ kind: item.kind, total: item._count._all })),
+        byType: byType.map((item) => ({ type: item.type, total: item._count._all })),
         topCategories: topCategories
           .map((category) => ({
             id: category.id,

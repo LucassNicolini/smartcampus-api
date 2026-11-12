@@ -1,4 +1,4 @@
-import type { ActivityKind, Prisma, UserRole } from '@prisma/client'
+import type { ActivityType, Prisma, UserRole } from '@prisma/client'
 import { ForbiddenError, UnprocessableError } from '../../lib/errors.js'
 import { prisma } from '../../lib/prisma.js'
 
@@ -28,15 +28,15 @@ export const activityInclude = {
   _count: { select: { movements: true } },
 } satisfies Prisma.ActivityInclude
 
-const kindByRole = {
+const typeByRole = {
   ACTION_MANAGER: 'ACTION',
   PROJECT_MANAGER: 'PROJECT',
 } as const
 
-export function assertRoleCanManageKind(role: UserRole, kind: ActivityKind): void {
-  const allowed = kindByRole[role as keyof typeof kindByRole]
+export function assertRoleCanManageActivityType(role: UserRole, type: ActivityType): void {
+  const allowed = typeByRole[role as keyof typeof typeByRole]
 
-  if (allowed && allowed !== kind) {
+  if (allowed && allowed !== type) {
     throw new ForbiddenError(
       allowed === 'ACTION' ? 'Seu perfil permite gerenciar apenas ações.' : 'Seu perfil permite gerenciar apenas projetos.',
     )
@@ -80,8 +80,8 @@ export async function assertResponsiblesBelong(
 /**
  * Projetos exigem o link externo; em ações ele é sempre gravado como nulo.
  */
-export function resolveExternalUrl(kind: ActivityKind, externalUrl?: string | null): string | null {
-  if (kind === 'ACTION') return null
+export function resolveExternalUrl(type: ActivityType, externalUrl?: string | null): string | null {
+  if (type === 'ACTION') return null
   if (!externalUrl) throw new UnprocessableError('Informe o link externo do projeto.')
   return externalUrl
 }

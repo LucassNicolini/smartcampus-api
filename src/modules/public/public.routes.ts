@@ -26,12 +26,12 @@ const universityParamsSchema = z.object({ university: z.string().min(1) })
 
 const activityParamsSchema = universityParamsSchema.extend({ activity: z.string().min(1) })
 
-const kindQuerySchema = z.enum(['PROJECT', 'ACTION']).optional()
+const activityTypeQuerySchema = z.enum(['PROJECT', 'ACTION']).optional()
 
 const mapQuerySchema = z.object({
   search: z.string().max(180).optional(),
   categories: csvListSchema,
-  kind: kindQuerySchema,
+  type: activityTypeQuerySchema,
 })
 
 const publicCategorySelect = {
@@ -129,9 +129,9 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listPublicCategories',
         summary: 'Categorias disponíveis para filtrar o mapa público',
         description:
-          'Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando kind é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.',
+          'Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando type é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.',
         params: universityParamsSchema,
-        querystring: z.object({ kind: kindQuerySchema }),
+        querystring: z.object({ type: activityTypeQuerySchema }),
         response: {
           200: collection(publicCategorySchema),
           ...errorResponses(404, 429),
@@ -141,13 +141,13 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const university = await findUniversityBySlug(request.params.university)
 
-      const { kind } = request.query
+      const { type } = request.query
 
       const mappedActivity = {
         universityId: university.id,
         isPublic: true,
         status: { not: 'DRAFT' },
-        ...(kind ? { kind } : {}),
+        ...(type ? { type } : {}),
       } satisfies Prisma.ActivityWhereInput
 
       const categories = await prisma.category.findMany({
@@ -201,14 +201,14 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
     },
     async (request) => {
       const university = await findUniversityBySlug(request.params.university)
-      const { search, categories, kind } = request.query
+      const { search, categories, type } = request.query
 
       const activities = await prisma.activity.findMany({
         where: {
           universityId: university.id,
           isPublic: true,
           status: { not: 'DRAFT' },
-          ...(kind ? { kind } : {}),
+          ...(type ? { type } : {}),
           ...(categories.length
             ? {
                 categories: {
@@ -234,7 +234,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           title: true,
           summary: true,
           description: true,
-          kind: true,
+          type: true,
           status: true,
           locationLabel: true,
           mapX: true,
@@ -291,7 +291,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
           title: true,
           summary: true,
           description: true,
-          kind: true,
+          type: true,
           status: true,
           locationLabel: true,
           mapX: true,
@@ -345,7 +345,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         where: {
           universityId: university.id,
           slug: request.params.activity,
-          kind: 'ACTION',
+          type: 'ACTION',
           isPublic: true,
           status: { not: 'DRAFT' },
         },

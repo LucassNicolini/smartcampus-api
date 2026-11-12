@@ -38,7 +38,7 @@ const university = {
   updatedAt: new Date(),
   _count: { activities: 999, users: 999, categories: 999 },
 }
-function activity(n, kind, responsibleId, tenant = universityId) {
+function activity(n, type, responsibleId, tenant = universityId) {
   return {
     id: uuid(n),
     universityId: tenant,
@@ -46,7 +46,7 @@ function activity(n, kind, responsibleId, tenant = universityId) {
     title: `Activity ${n}`,
     summary: null,
     description: null,
-    kind,
+    type,
     status: 'ACTIVE',
     locationLabel: null,
     mapX: 50,
@@ -54,7 +54,7 @@ function activity(n, kind, responsibleId, tenant = universityId) {
     startDate: null,
     endDate: null,
     isPublic: false,
-    externalUrl: kind === 'PROJECT' ? 'https://example.com/project' : null,
+    externalUrl: type === 'PROJECT' ? 'https://example.com/project' : null,
     createdById: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -73,7 +73,7 @@ const rows = [
   activity(101, 'ACTION', identities.ACTION_MANAGER),
   activity(102, 'ACTION', uuid(99)),
   activity(103, 'PROJECT', identities.PROJECT_MANAGER),
-  activity(104, 'PROJECT', identities.ACTION_MANAGER), // Assigned, but wrong role kind.
+  activity(104, 'PROJECT', identities.ACTION_MANAGER), // Assigned, but wrong role type.
   activity(105, 'ACTION', identities.ACTION_MANAGER, uuid(999)), // Another tenant.
 ]
 const movements = rows.map((row, index) => ({
@@ -131,6 +131,9 @@ before(async () => {
     return where.id?.in?.length ?? 4
   })
   replace(prisma.university, 'findUnique', async () => university)
+  replace(prisma.university, 'findFirst', async ({ where }) =>
+    matches(university, where) ? university : null,
+  )
   replace(prisma.activity, 'findMany', async ({ where, skip = 0, take }) =>
     rows
       .filter((row) => matches(row, where))
@@ -156,7 +159,7 @@ before(async () => {
   replace(prisma.activity, 'create', async ({ data }) => {
     savedActivity = data
     return {
-      ...activity(999, data.kind, identities.ACTION_MANAGER),
+      ...activity(999, data.type, identities.ACTION_MANAGER),
       ...data,
       categories: [],
       responsibles: [],
@@ -241,11 +244,11 @@ function request(role, url, method = 'GET', payload) {
   })
 }
 
-for (const [role, expected] of [
-  ['UNIVERSITY_ADMIN', [101, 102, 103, 104]],
-  ['SUPER_ADMIN', [101, 102, 103, 104]],
-  ['ACTION_MANAGER', [101]],
-  ['PROJECT_MANAGER', [103]],
+for (const [role, expected, typeTotals] of [
+  ['UNIVERSITY_ADMIN', [101, 102, 103, 104], { ACTION: 2, PROJECT: 2 }],
+  ['SUPER_ADMIN', [101, 102, 103, 104], { ACTION: 2, PROJECT: 2 }],
+  ['ACTION_MANAGER', [101], { ACTION: 1 }],
+  ['PROJECT_MANAGER', [103], { PROJECT: 1 }],
 ]) {
   test(`${role}: lists, map, movements and dashboard share the correct scope`, async () => {
     for (const url of ['/activities', '/activities/map']) {
@@ -267,6 +270,10 @@ for (const [role, expected] of [
     assert.equal(overview.json().totals.activities, expected.length)
     assert.equal(overview.json().totals.movements, expected.length)
     assert.equal(overview.json().topCategories[0].total, expected.length)
+    assert.deepEqual(
+      Object.fromEntries(overview.json().byType.map(({ type, total }) => [type, total])),
+      typeTotals,
+    )
     assert.equal(categoryActivityScope.universityId, universityId)
     assert.deepEqual(
       overview.json().recentActivities.map((row) => row.id),
@@ -274,6 +281,7 @@ for (const [role, expected] of [
     )
     if (role.endsWith('MANAGER')) {
       assert.match(lastSeriesQuery.sql, /EXISTS/)
+      assert.match(lastSeriesQuery.sql, /a\."type" = .*::"ActivityType"/)
       assert.ok(lastSeriesQuery.values.includes(identities[role]))
       assert.equal(categoryActivityScope.responsibles.some.userId, identities[role])
       assert.ok(lastSeriesQuery.values.includes(role === 'ACTION_MANAGER' ? 'ACTION' : 'PROJECT'))
@@ -286,6 +294,31 @@ for (const [role, expected] of [
     }
   })
 }
+
+test('public map filters activities and category totals by type', async () => {
+  const visible = [
+    { ...activity(110, 'ACTION', identities.ACTION_MANAGER), isPublic: true },
+    { ...activity(111, 'PROJECT', identities.PROJECT_MANAGER), isPublic: true },
+  ]
+  rows.push(...visible)
+  try {
+    for (const { id, type } of visible) {
+      const base = '/api/v1/public/universities/test'
+      const result = await app.inject({ url: `${base}/activities?type=${type}` })
+      assert.equal(result.statusCode, 200, result.body)
+      assert.deepEqual(
+        result.json().data.map((row) => ({ id: row.id, type: row.type })),
+        [{ id, type }],
+      )
+
+      const categories = await app.inject({ url: `${base}/categories?type=${type}` })
+      assert.equal(categories.statusCode, 200, categories.body)
+      assert.equal(categories.json().data[0].total, 1)
+    }
+  } finally {
+    rows.splice(-visible.length)
+  }
+})
 
 test('pagination defaults to ten and page two does not repeat results', async () => {
   const extra = Array.from({ length: 10 }, (_, index) =>
@@ -306,8 +339,8 @@ test('pagination defaults to ten and page two does not repeat results', async ()
 
 for (const role of ['ACTION_MANAGER', 'PROJECT_MANAGER']) {
   test(`${role}: cannot bypass ownership through filters, details, edits or movement writes`, async () => {
-    const wrongKind = role === 'ACTION_MANAGER' ? 'PROJECT' : 'ACTION'
-    const filtered = await request(role, `/activities?kind=${wrongKind}&search=Activity`)
+    const wrongType = role === 'ACTION_MANAGER' ? 'PROJECT' : 'ACTION'
+    const filtered = await request(role, `/activities?type=${wrongType}&search=Activity`)
     assert.deepEqual(filtered.json().data, [])
     for (const url of [
       `/activities/${uuid(102)}`,
@@ -349,12 +382,12 @@ for (const role of ['ACTION_MANAGER', 'PROJECT_MANAGER']) {
   })
 
   test(`${role}: can create own activity and edit it without changing responsibility`, async () => {
-    const kind = role === 'ACTION_MANAGER' ? 'ACTION' : 'PROJECT'
+    const type = role === 'ACTION_MANAGER' ? 'ACTION' : 'PROJECT'
     const payload = {
       title: 'New activity',
-      kind,
+      type,
       categoryIds: [categoryId],
-      ...(kind === 'PROJECT' ? { externalUrl: 'https://example.com/project' } : {}),
+      ...(type === 'PROJECT' ? { externalUrl: 'https://example.com/project' } : {}),
     }
     const created = await request(role, '/activities', 'POST', payload)
     assert.equal(created.statusCode, 201, created.body)
@@ -363,12 +396,12 @@ for (const role of ['ACTION_MANAGER', 'PROJECT_MANAGER']) {
       (
         await request(role, '/activities', 'POST', {
           ...payload,
-          kind: kind === 'ACTION' ? 'PROJECT' : 'ACTION',
+          type: type === 'ACTION' ? 'PROJECT' : 'ACTION',
         })
       ).statusCode,
       403,
     )
-    const ownId = kind === 'ACTION' ? uuid(101) : uuid(103)
+    const ownId = type === 'ACTION' ? uuid(101) : uuid(103)
     const updated = await request(role, `/activities/${ownId}`, 'PATCH', {
       title: 'Updated activity',
     })

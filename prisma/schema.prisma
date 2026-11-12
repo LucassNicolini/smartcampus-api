@@ -13,7 +13,7 @@ enum UserRole {
   PROJECT_MANAGER
 }
 
-enum ActivityKind {
+enum ActivityType {
   PROJECT
   ACTION
 }
@@ -97,7 +97,7 @@ model Activity {
   title         String
   summary       String?
   description   String?
-  kind          ActivityKind   @default(PROJECT)
+  type          ActivityType   @default(PROJECT)
   status        ActivityStatus @default(ACTIVE)
   externalUrl   String?
   locationLabel String?
@@ -118,7 +118,7 @@ model Activity {
 
   @@unique([universityId, slug])
   @@index([universityId, status])
-  @@index([universityId, kind])
+  @@index([universityId, type])
 }
 
 model ActivityResponsible {

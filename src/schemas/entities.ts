@@ -4,7 +4,7 @@ export const userRoleSchema = z
   .enum(['SUPER_ADMIN', 'UNIVERSITY_ADMIN', 'ACTION_MANAGER', 'PROJECT_MANAGER'])
   .describe('Perfil de acesso do usuário')
 
-export const activityKindSchema = z
+export const activityTypeSchema = z
   .enum(['PROJECT', 'ACTION'])
   .describe('PROJECT aponta para um link externo, ACTION recebe movimentações lançadas pela equipe')
 
@@ -120,7 +120,7 @@ const activityBaseSchema = z.object({
   title: z.string(),
   summary: z.string().nullable(),
   description: z.string().nullable(),
-  kind: activityKindSchema,
+  type: activityTypeSchema,
   status: activityStatusSchema,
   locationLabel: z.string().nullable(),
   mapX: z.number().nullable().describe('Posição horizontal do pin, em % da imagem do mapa'),
@@ -171,7 +171,7 @@ export const activityMapItemSchema = z
     slug: z.string(),
     title: z.string(),
     summary: z.string().nullable(),
-    kind: activityKindSchema,
+    type: activityTypeSchema,
     status: activityStatusSchema,
     externalUrl: z.string().nullable(),
     mapX: z.number().nullable(),
@@ -225,7 +225,7 @@ export const dashboardOverviewSchema = z
       movementsInPeriod: z.number().int(),
     }),
     byStatus: z.array(z.object({ status: activityStatusSchema, total: z.number().int() })),
-    byKind: z.array(z.object({ kind: activityKindSchema, total: z.number().int() })),
+    byType: z.array(z.object({ type: activityTypeSchema, total: z.number().int() })),
     topCategories: z.array(
       z.object({
         id: z.string().uuid(),
@@ -279,7 +279,7 @@ export const publicActivityListItemSchema = z
     title: z.string(),
     summary: z.string().nullable(),
     description: z.string().nullable(),
-    kind: activityKindSchema,
+    type: activityTypeSchema,
     status: activityStatusSchema,
     locationLabel: z.string().nullable(),
     mapX: z.number().nullable(),
@@ -300,7 +300,7 @@ export const publicActivityDetailSchema = z
     title: z.string(),
     summary: z.string().nullable(),
     description: z.string().nullable(),
-    kind: activityKindSchema,
+    type: activityTypeSchema,
     status: activityStatusSchema,
     locationLabel: z.string().nullable(),
     mapX: z.number().nullable(),

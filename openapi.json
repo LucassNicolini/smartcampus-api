@@ -913,7 +913,7 @@
             "type": "string",
             "nullable": true
           },
-          "kind": {
+          "type": {
             "type": "string",
             "enum": [
               "PROJECT",
@@ -1059,7 +1059,7 @@
           "title",
           "summary",
           "description",
-          "kind",
+          "type",
           "status",
           "locationLabel",
           "mapX",
@@ -1105,7 +1105,7 @@
             "type": "string",
             "nullable": true
           },
-          "kind": {
+          "type": {
             "type": "string",
             "enum": [
               "PROJECT",
@@ -1200,7 +1200,7 @@
           "title",
           "summary",
           "description",
-          "kind",
+          "type",
           "status",
           "locationLabel",
           "mapX",
@@ -1236,7 +1236,7 @@
             "type": "string",
             "nullable": true
           },
-          "kind": {
+          "type": {
             "type": "string",
             "enum": [
               "PROJECT",
@@ -1282,7 +1282,7 @@
           "slug",
           "title",
           "summary",
-          "kind",
+          "type",
           "status",
           "externalUrl",
           "mapX",
@@ -1536,12 +1536,12 @@
               "additionalProperties": false
             }
           },
-          "byKind": {
+          "byType": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
-                "kind": {
+                "type": {
                   "type": "string",
                   "enum": [
                     "PROJECT",
@@ -1554,7 +1554,7 @@
                 }
               },
               "required": [
-                "kind",
+                "type",
                 "total"
               ],
               "additionalProperties": false
@@ -1644,7 +1644,7 @@
           "period",
           "totals",
           "byStatus",
-          "byKind",
+          "byType",
           "topCategories",
           "movementsSeries",
           "recentActivities",
@@ -1806,7 +1806,7 @@
             "type": "string",
             "nullable": true
           },
-          "kind": {
+          "type": {
             "type": "string",
             "enum": [
               "PROJECT",
@@ -1903,7 +1903,7 @@
           "title",
           "summary",
           "description",
-          "kind",
+          "type",
           "status",
           "locationLabel",
           "mapX",
@@ -1942,7 +1942,7 @@
             "type": "string",
             "nullable": true
           },
-          "kind": {
+          "type": {
             "type": "string",
             "enum": [
               "PROJECT",
@@ -2014,7 +2014,7 @@
           "title",
           "summary",
           "description",
-          "kind",
+          "type",
           "status",
           "locationLabel",
           "mapX",
@@ -2525,7 +2525,7 @@
         "tags": [
           "public"
         ],
-        "description": "Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando kind é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.",
+        "description": "Devolve apenas as categorias que têm ao menos uma atividade pública no mapa desta universidade, cada uma com o total de atividades. Categorias sem atividade ficam fora da lista para não poluir a barra de filtros. O total considera as mesmas atividades exibidas no mapa (isPublic = true e status diferente de DRAFT) e, quando type é informado, só as daquele tipo; categorias sem atividade do tipo ficam fora.",
         "parameters": [
           {
             "schema": {
@@ -2536,7 +2536,7 @@
               ]
             },
             "in": "query",
-            "name": "kind",
+            "name": "type",
             "required": false
           },
           {
@@ -2640,7 +2640,7 @@
               ]
             },
             "in": "query",
-            "name": "kind",
+            "name": "type",
             "required": false
           },
           {
@@ -4698,7 +4698,7 @@
               ]
             },
             "in": "query",
-            "name": "kind",
+            "name": "type",
             "required": false
           },
           {
@@ -4885,7 +4885,7 @@
                     "maxLength": 400,
                     "nullable": true
                   },
-                  "kind": {
+                  "type": {
                     "type": "string",
                     "enum": [
                       "PROJECT",
@@ -5083,7 +5083,7 @@
               ]
             },
             "in": "query",
-            "name": "kind",
+            "name": "type",
             "required": false
           }
         ],
@@ -5332,7 +5332,7 @@
                     "maxLength": 400,
                     "nullable": true
                   },
-                  "kind": {
+                  "type": {
                     "type": "string",
                     "enum": [
                       "PROJECT",

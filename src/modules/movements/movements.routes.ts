@@ -18,7 +18,7 @@ import {
   tenantResourceErrors,
 } from '../../schemas/responses.js'
 import { publish } from '../../ws/hub.js'
-import { assertRoleCanManageKind } from '../activities/activities.service.js'
+import { assertRoleCanManageActivityType } from '../activities/activities.service.js'
 import {
   createMovementSchema,
   listAllMovementsQuerySchema,
@@ -116,15 +116,15 @@ export async function movementsRoutes(app: FastifyInstance): Promise<void> {
 
       const activity = await prisma.activity.findFirst({
         where: { ...activityAccessWhere(request.auth!, universityId), id: request.params.id },
-        select: { id: true, kind: true },
+        select: { id: true, type: true },
       })
 
       if (!activity) throw new NotFoundError('Atividade não encontrada.')
-      if (activity.kind !== 'ACTION') {
+      if (activity.type !== 'ACTION') {
         throw new UnprocessableError('Só é possível registrar movimentações em ações.')
       }
 
-      assertRoleCanManageKind(request.auth!.role, activity.kind)
+      assertRoleCanManageActivityType(request.auth!.role, activity.type)
 
       const movement = await prisma.activityMovement.create({
         data: {

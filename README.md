@@ -196,7 +196,7 @@ aplica as duas em um banco novo:
 4. Toda query recebe `universityId` no `where`, inclusive nas buscas por slug e nas sub-rotas (`movements`).
 5. Categorias visíveis = categorias da universidade + ODS de sistema.
 6. Rotas públicas resolvem a universidade pelo slug da URL e só devolvem atividades com `isPublic = true` e status diferente de `DRAFT`.
-7. O filtro de categorias do mapa público lista apenas as categorias que têm ao menos uma dessas atividades, com o total de cada uma: categoria sem atividade não aparece. Com `?kind=PROJECT|ACTION` a contagem considera só as atividades daquele tipo, e as categorias sem atividade do tipo também ficam de fora.
+7. O filtro de categorias do mapa público lista apenas as categorias que têm ao menos uma dessas atividades, com o total de cada uma: categoria sem atividade não aparece. Com `?type=PROJECT|ACTION` a contagem considera só as atividades daquele tipo, e as categorias sem atividade do tipo também ficam de fora.
 
 ## Perfis de acesso
 
@@ -360,7 +360,7 @@ data `movedAt`) e `recentMovements` (as 5 últimas, com a atividade de cada uma)
 | GET    | `/public/universities/:university/activities/:activity`           | Detalhe público da atividade     |
 | GET    | `/public/universities/:university/activities/:activity/movements` | Movimentações da ação            |
 
-As categorias e as atividades públicas aceitam `?kind=PROJECT|ACTION`. As movimentações públicas
+As categorias e as atividades públicas aceitam `?type=PROJECT|ACTION`. As movimentações públicas
 só existem para ações públicas: `limit` padrão 50 (máximo 200) e a resposta traz `data`, `total` e
 `totalQuantity`.
 

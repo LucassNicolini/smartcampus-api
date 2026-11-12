@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { csvListSchema, paginationSchema } from '../../schemas/common.js'
 
-export const activityKindSchema = z.enum(['PROJECT', 'ACTION'])
+export const activityTypeSchema = z.enum(['PROJECT', 'ACTION'])
 export const activityStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'PAUSED', 'COMPLETED'])
 
 export const externalUrlSchema = z
@@ -15,7 +15,7 @@ export const createActivitySchema = z.object({
   title: z.string().min(3).max(50),
   summary: z.string().max(400).optional().nullable(),
   description: z.string().max(400).optional().nullable(),
-  kind: activityKindSchema.default('PROJECT'),
+  type: activityTypeSchema.default('PROJECT'),
   status: activityStatusSchema.default('ACTIVE'),
   externalUrl: externalUrlSchema
     .optional()
@@ -55,7 +55,7 @@ export const locationSchema = z
 
 export const listActivitiesQuerySchema = paginationSchema.extend({
   search: z.string().max(180).optional(),
-  kind: activityKindSchema.optional(),
+  type: activityTypeSchema.optional(),
   status: activityStatusSchema.optional(),
   categories: csvListSchema,
   onlyWithLocation: z
