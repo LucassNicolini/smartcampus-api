@@ -320,6 +320,41 @@ test('public map filters activities and category totals by type', async () => {
   }
 })
 
+test('public movement history includes records beyond the first 200 without mixing actions', async () => {
+  const visible = { ...activity(112, 'ACTION', identities.ACTION_MANAGER), isPublic: true }
+  const extra = Array.from({ length: 205 }, (_, index) => ({
+    ...movements[0],
+    id: uuid(1000 + index),
+    activityId: visible.id,
+    activity: visible,
+  }))
+  rows.push(visible)
+  movements.push(...extra)
+  try {
+    const base = `/api/v1/public/universities/test/activities/${visible.slug}/movements`
+    const first = await app.inject({ url: `${base}?limit=200` })
+    const second = await app.inject({ url: `${base}?limit=200&offset=200` })
+    assert.equal(first.statusCode, 200, first.body)
+    assert.equal(second.statusCode, 200, second.body)
+    assert.deepEqual(
+      first.json().data.map((row) => row.id),
+      extra.slice(0, 200).map((row) => row.id),
+    )
+    assert.deepEqual(
+      second.json().data.map((row) => row.id),
+      extra.slice(200).map((row) => row.id),
+    )
+    assert.equal(first.json().total, 205)
+    assert.equal(second.json().total, 205)
+    assert.equal(second.json().totalQuantity, 205)
+    assert.equal((await app.inject({ url: `${base}?offset=-1` })).statusCode, 422)
+    assert.equal((await app.inject({ url: `${base}?limit=201` })).statusCode, 422)
+  } finally {
+    rows.pop()
+    movements.splice(-extra.length)
+  }
+})
+
 test('pagination defaults to ten and page two does not repeat results', async () => {
   const extra = Array.from({ length: 10 }, (_, index) =>
     activity(300 + index, 'ACTION', identities.ACTION_MANAGER),

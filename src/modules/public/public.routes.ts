@@ -325,9 +325,12 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
         operationId: 'listPublicActivityMovements',
         summary: 'Movimentações públicas de uma ação',
         description:
-          'Devolve as movimentações da ação, da data mais recente para a mais antiga, a soma de todas as quantidades e a série diária usada nos gráficos. O limite padrão é 50 e o máximo 200. Combine com o canal WebSocket `activity:<id>` para receber movement.created em tempo real.',
+          'Devolve as movimentações da ação, da data mais recente para a mais antiga, a soma de todas as quantidades e a série diária usada nos gráficos. O limite padrão é 50 e o máximo 200. Use offset para consultar o restante do histórico. Combine com o canal WebSocket `activity:<id>` para receber movement.created em tempo real.',
         params: activityParamsSchema,
-        querystring: z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }),
+        querystring: z.object({
+          limit: z.coerce.number().int().min(1).max(200).default(50),
+          offset: z.coerce.number().int().min(0).default(0),
+        }),
         response: {
           200: collection(publicMovementSchema).extend({
             total: z.number().int().describe('Quantidade de movimentações da ação'),
@@ -359,8 +362,9 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       const [data, summary, series] = await Promise.all([
         prisma.activityMovement.findMany({
           where,
-          orderBy: [{ movedAt: 'desc' }, { createdAt: 'desc' }],
+          orderBy: [{ movedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
           take: request.query.limit,
+          skip: request.query.offset,
           select: { id: true, name: true, description: true, quantity: true, movedAt: true },
         }),
         prisma.activityMovement.aggregate({
